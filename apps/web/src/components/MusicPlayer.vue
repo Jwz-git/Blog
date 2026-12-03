@@ -1,364 +1,610 @@
 <template>
-  <div
+  <section
+    ref="root"
     class="music-player"
-    :class="{ expanded: isExpanded, playing: isPlaying }"
-    :style="{ right: playerPos.x + 'px', bottom: playerPos.y + 'px' }"
-    @mousedown="onMouseDown"
-    @touchstart.prevent="onTouchStart"
+    :class="{ 'is-expanded': expanded, 'is-playing': playing, 'is-dragging': dragging }"
+    :style="{ right: `${position.x}px`, bottom: `${position.y}px` }"
+    aria-label="音乐播放器"
   >
-    <!-- Compact bar -->
-    <div class="player-bar" @click.stop="handleBarClick">
-      <div class="player-bar-info">
-        <span class="song-name">{{ currentSong.title || '未知' }}</span>
-        <span class="song-artist">{{ currentSong.artist || '' }}</span>
+    <Transition name="panel">
+      <div v-if="expanded" id="music-player-panel" class="player-panel">
+        <div class="player-row">
+          <span class="player-time">{{ formatTime(currentTime) }}</span>
+          <input
+            class="player-range"
+            type="range"
+            min="0"
+            :max="duration || 0"
+            step="0.1"
+            :value="currentTime"
+            :disabled="!duration"
+            :style="{ '--fill': `${progress}%` }"
+            aria-label="播放进度"
+            :aria-valuetext="`${formatTime(currentTime)} / ${formatTime(duration)}`"
+            @input="seek"
+          />
+          <span class="player-time">{{ formatTime(duration) }}</span>
+        </div>
+
+        <div class="player-row">
+          <button type="button" class="player-btn" :aria-label="muted ? '取消静音' : '静音'" @click="toggleMute">
+            <AppIcon :name="muted || volume === 0 ? 'volume-off' : 'volume'" :size="15" />
+          </button>
+          <input
+            class="player-range"
+            type="range"
+            min="0"
+            max="1"
+            step="0.01"
+            :value="muted ? 0 : volume"
+            :style="{ '--fill': `${(muted ? 0 : volume) * 100}%` }"
+            aria-label="音量"
+            :aria-valuetext="`${Math.round((muted ? 0 : volume) * 100)}%`"
+            @input="setVolume"
+          />
+        </div>
+
+        <p v-if="error" class="player-error" role="status">{{ error }}</p>
+
+        <ol class="player-list" aria-label="播放列表">
+          <li v-for="(song, index) in songs" :key="song.url">
+            <button
+              type="button"
+              :class="{ 'is-current': index === currentIndex }"
+              :aria-current="index === currentIndex ? 'true' : undefined"
+              @click="playAt(index)"
+            >
+              <span class="player-list__index">{{ String(index + 1).padStart(2, '0') }}</span>
+              <span class="player-list__title">{{ song.title }}</span>
+              <span class="player-list__artist">{{ song.artist }}</span>
+            </button>
+          </li>
+        </ol>
       </div>
-      <div class="player-bar-controls">
-        <button class="ctrl-btn" @click.stop="prevSong" title="上一首">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/>
-          </svg>
+    </Transition>
+
+    <div class="player-bar">
+      <button
+        type="button"
+        class="player-handle"
+        :aria-expanded="expanded"
+        aria-controls="music-player-panel"
+        :aria-label="`${expanded ? '收起' : '展开'}播放器，当前歌曲：${current.title}`"
+        title="点击展开，按住可拖动"
+        @pointerdown="onPointerDown"
+        @click="onHandleClick"
+      >
+        <span class="player-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="player-meta">
+          <span class="player-title">{{ current.title }}</span>
+          <span class="player-artist">{{ current.artist || '未知歌手' }}</span>
+        </span>
+      </button>
+
+      <div class="player-controls">
+        <button type="button" class="player-btn" aria-label="上一首" @click="step(-1)">
+          <AppIcon name="skip-back" :size="15" />
         </button>
-        <button class="ctrl-btn play-btn" @click.stop="togglePlay" :title="isPlaying ? '暂停' : '播放'">
-          <svg v-if="isPlaying" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M6 4h4v16H6zM14 4h4v16h-4z"/>
-          </svg>
-          <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M8 5v14l11-7z"/>
-          </svg>
+        <button type="button" class="player-btn player-btn--play" :aria-label="playing ? '暂停' : '播放'" @click="togglePlay">
+          <AppIcon :name="playing ? 'pause' : 'play'" :size="16" />
         </button>
-        <button class="ctrl-btn" @click.stop="nextSong" title="下一首">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/>
-          </svg>
+        <button type="button" class="player-btn" aria-label="下一首" @click="step(1)">
+          <AppIcon name="skip-forward" :size="15" />
         </button>
       </div>
     </div>
 
-    <!-- Expanded panel -->
-    <transition name="slide-up">
-      <div class="player-panel" v-if="isExpanded" @click.stop>
-        <!-- Progress -->
-        <div class="progress-section">
-          <span class="time-label">{{ formatTime(currentTime) }}</span>
-          <div class="progress-track" @click="setProgress" ref="progressTrack">
-            <div class="progress-fill" :style="{ width: progress + '%' }"></div>
-          </div>
-          <span class="time-label">{{ formatTime(duration) }}</span>
-        </div>
-
-        <!-- Volume -->
-        <div class="volume-section">
-          <button class="vol-btn" @click="toggleMute">
-            <svg v-if="volume > 0 && !isMuted" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
-            </svg>
-            <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
-            </svg>
-          </button>
-          <input
-            type="range"
-            class="volume-slider"
-            min="0"
-            max="1"
-            step="0.01"
-            :value="isMuted ? 0 : volume"
-            @input="setVolume"
-          />
-        </div>
-      </div>
-    </transition>
-
-    <!-- Audio -->
     <audio
-      ref="audioEl"
-      :src="currentSong.url"
+      ref="audio"
+      :src="current.url"
       preload="none"
-      playsinline
       @play="onPlay"
-      @pause="onPause"
-      @timeupdate="onTimeUpdate"
-      @loadedmetadata="onLoadedMetadata"
-      @ended="onEnded"
+      @pause="playing = false"
+      @timeupdate="currentTime = audio.currentTime"
+      @durationchange="duration = Number.isFinite(audio.duration) ? audio.duration : 0"
+      @ended="step(1)"
+      @error="onError"
     ></audio>
-  </div>
+  </section>
 </template>
 
 <script setup>
-import { nextTick, ref, onMounted, onUnmounted } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import AppIcon from './AppIcon.vue'
 import { songs } from '../data/music.js'
 
-const isPlaying = ref(false)
-const isExpanded = ref(false)
-const isMuted = ref(false)
+const POSITION_KEY = 'music-player-position'
+const VOLUME_KEY = 'music-player-volume'
+const DRAG_THRESHOLD = 6
+const EDGE = 8
+
+const readJson = (key, fallback) => {
+  try {
+    return JSON.parse(localStorage.getItem(key)) ?? fallback
+  } catch {
+    return fallback
+  }
+}
+const writeJson = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // 存储不可用时忽略
+  }
+}
+
+const root = ref(null)
+const audio = ref(null)
+const expanded = ref(false)
+const playing = ref(false)
+const currentIndex = ref(0)
 const currentTime = ref(0)
 const duration = ref(0)
-const progress = ref(0)
-const volume = ref(0.25)
+const volume = ref(Math.min(1, Math.max(0, Number(readJson(VOLUME_KEY, 0.25)) || 0)))
+const muted = ref(false)
+const error = ref('')
+const position = ref({ x: 20, y: 20 })
+const dragging = ref(false)
 
-const audioEl = ref(null)
-const progressTrack = ref(null)
-const currentSongIndex = ref(0)
-const currentSong = ref(songs.value[0])
-let retryAutoplayOnInteraction = false
-let playRequestInFlight = false
+const current = computed(() => songs[currentIndex.value])
+const progress = computed(() => (duration.value ? (currentTime.value / duration.value) * 100 : 0))
 
-// --- Drag system ---
-const isDragging = ref(false)
-const hasMoved = ref(false)
-const dragStartMouse = ref({ x: 0, y: 0 })
-const dragStartPos = ref({ x: 0, y: 0 })
-const playerPos = ref({ x: 20, y: 20 })
-
-const DRAG_THRESHOLD = 5 // px — below this, treat as click
-
-const getCoords = (e) => {
-  if (e.touches) {
-    const t = e.touches[0] || e.changedTouches[0]
-    return { x: t.clientX, y: t.clientY }
-  }
-  return { x: e.clientX, y: e.clientY }
-}
-
-const clampPos = (x, y) => {
-  const el = audioEl.value?.closest('.music-player')
-  const pw = el ? el.offsetWidth : 280
-  const ph = el ? el.offsetHeight : 48
-  const ww = window.innerWidth
-  const wh = window.innerHeight
-  return {
-    x: Math.max(0, Math.min(ww - pw, x)),
-    y: Math.max(0, Math.min(wh - ph, y))
-  }
-}
-
-const onMouseDown = (e) => {
-  // Don't start drag from interactive controls
-  if (e.target.closest('button, input, .progress-track')) return
-
-  isDragging.value = true
-  hasMoved.value = false
-  const c = getCoords(e)
-  dragStartMouse.value = { x: c.x, y: c.y }
-  dragStartPos.value = { x: playerPos.value.x, y: playerPos.value.y }
-
-  document.addEventListener('mousemove', onMouseMove)
-  document.addEventListener('mouseup', onMouseUp)
-}
-
-const onTouchStart = (e) => {
-  if (e.target.closest('button, input, .progress-track')) return
-
-  isDragging.value = true
-  hasMoved.value = false
-  const c = getCoords(e)
-  dragStartMouse.value = { x: c.x, y: c.y }
-  dragStartPos.value = { x: playerPos.value.x, y: playerPos.value.y }
-
-  document.addEventListener('touchmove', onTouchMove, { passive: false })
-  document.addEventListener('touchend', onTouchEnd)
-}
-
-const onMouseMove = (e) => {
-  if (!isDragging.value) return
-  const c = getCoords(e)
-  const dx = c.x - dragStartMouse.value.x
-  const dy = c.y - dragStartMouse.value.y
-
-  if (!hasMoved.value && Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return
-
-  hasMoved.value = true
-  // right/bottom positioning: moving mouse right → decrease right value; moving mouse down → decrease bottom value
-  const newX = dragStartPos.value.x - dx
-  const newY = dragStartPos.value.y - dy
-  const clamped = clampPos(newX, newY)
-  playerPos.value.x = clamped.x
-  playerPos.value.y = clamped.y
-}
-
-const onTouchMove = (e) => {
-  if (!isDragging.value) return
-  e.preventDefault()
-  onMouseMove(e)
-}
-
-const onMouseUp = () => {
-  isDragging.value = false
-  document.removeEventListener('mousemove', onMouseMove)
-  document.removeEventListener('mouseup', onMouseUp)
-}
-
-const onTouchEnd = () => {
-  isDragging.value = false
-  document.removeEventListener('touchmove', onTouchMove)
-  document.removeEventListener('touchend', onTouchEnd)
-}
-
-const keepPlayerInViewport = () => {
-  const clamped = clampPos(playerPos.value.x, playerPos.value.y)
-  playerPos.value = clamped
-}
-
-const handleBarClick = () => {
-  // Only toggle expand if it was a click, not a drag
-  if (!hasMoved.value) {
-    isExpanded.value = !isExpanded.value
-  }
-}
-
-const togglePlay = async () => {
-  if (!audioEl.value) return
-  if (!audioEl.value.paused) {
-    audioEl.value.pause()
-    return
-  }
-  await playCurrentSong()
-}
-
-const playCurrentSong = async ({ retryOnInteraction = false } = {}) => {
-  if (!audioEl.value || playRequestInFlight) return false
-  playRequestInFlight = true
+/* ---------- 播放控制 ---------- */
+async function play() {
+  error.value = ''
   try {
-    await audioEl.value.play()
-    clearAutoplayFallback()
-    return true
-  } catch (err) {
-    if (retryOnInteraction && err?.name === 'NotAllowedError') {
-      armAutoplayFallback()
-    } else {
-      console.warn('Playback failed:', err)
-    }
-    return false
-  } finally {
-    playRequestInFlight = false
+    await audio.value.play()
+  } catch (reason) {
+    // 切歌时上一次 play() 被新的 load() 打断属于正常情况
+    if (reason?.name !== 'AbortError') error.value = '这首歌暂时无法播放，换一首试试吧。'
   }
 }
 
-const armAutoplayFallback = () => {
-  if (retryAutoplayOnInteraction) return
-  retryAutoplayOnInteraction = true
-  document.addEventListener('pointerdown', retryAutoplay, { once: true, capture: true })
-  document.addEventListener('keydown', retryAutoplay, { once: true, capture: true })
-}
+const togglePlay = () => (audio.value.paused ? play() : audio.value.pause())
 
-const clearAutoplayFallback = () => {
-  retryAutoplayOnInteraction = false
-  document.removeEventListener('pointerdown', retryAutoplay, true)
-  document.removeEventListener('keydown', retryAutoplay, true)
-}
-
-const retryAutoplay = (event) => {
-  if (!retryAutoplayOnInteraction) return
-  if (event?.type === 'pointerdown' && event.target?.closest('.music-player button, .music-player input')) {
-    document.addEventListener('pointerdown', retryAutoplay, { once: true, capture: true })
-    return
-  }
-  if (event?.type === 'keydown' && !['Enter', ' ', 'Spacebar'].includes(event.key)) {
-    document.addEventListener('keydown', retryAutoplay, { once: true, capture: true })
-    return
-  }
-  clearAutoplayFallback()
-  playCurrentSong()
-}
-
-const prevSong = async () => {
-  currentSongIndex.value = (currentSongIndex.value - 1 + songs.value.length) % songs.value.length
-  currentSong.value = songs.value[currentSongIndex.value]
-  // Wait for Vue to update :src before loading and playing the new song.
+async function playAt(index) {
+  currentIndex.value = (index + songs.length) % songs.length
+  currentTime.value = 0
+  duration.value = 0
   await nextTick()
-  audioEl.value?.load()
-  await playCurrentSong()
+  audio.value.load()
+  await play()
 }
 
-const nextSong = async () => {
-  currentSongIndex.value = (currentSongIndex.value + 1) % songs.value.length
-  currentSong.value = songs.value[currentSongIndex.value]
-  // Wait for Vue to update :src before loading and playing the new song.
-  await nextTick()
-  audioEl.value?.load()
-  await playCurrentSong()
-}
+const step = delta => playAt(currentIndex.value + delta)
 
-const onEnded = () => {
-  nextSong()
-}
-
-const onPlay = () => {
-  isPlaying.value = true
-  clearAutoplayFallback()
-}
-
-const onPause = () => {
-  isPlaying.value = false
-}
-
-const onTimeUpdate = () => {
-  if (audioEl.value) {
-    currentTime.value = audioEl.value.currentTime
-    if (duration.value > 0) {
-      progress.value = (currentTime.value / duration.value) * 100
-    }
-  }
-}
-
-const onLoadedMetadata = () => {
-  if (audioEl.value) {
-    duration.value = audioEl.value.duration
-  }
-}
-
-const setProgress = (e) => {
-  if (!progressTrack.value || !audioEl.value) return
-  const rect = progressTrack.value.getBoundingClientRect()
-  const clientX = e.touches ? e.touches[0].clientX : e.clientX
-  const pct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width))
-  audioEl.value.currentTime = pct * duration.value
-  currentTime.value = pct * duration.value
-  progress.value = pct * 100
+const seek = event => {
+  audio.value.currentTime = Number(event.target.value)
 }
 
 const toggleMute = () => {
-  isMuted.value = !isMuted.value
-  if (audioEl.value) {
-    audioEl.value.volume = isMuted.value ? 0 : volume.value
+  // 音量为 0 时取消静音，恢复到默认音量
+  if (muted.value && volume.value === 0) volume.value = 0.25
+  muted.value = !muted.value
+}
+
+const setVolume = event => {
+  volume.value = Number(event.target.value)
+  muted.value = volume.value === 0
+}
+
+const onPlay = () => {
+  playing.value = true
+  updateMediaSession()
+}
+
+const onError = () => {
+  if (!audio.value?.getAttribute('src')) return
+  playing.value = false
+  error.value = '音频加载失败，请检查网络后重试。'
+}
+
+const formatTime = seconds => {
+  if (!seconds || !Number.isFinite(seconds)) return '0:00'
+  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
+}
+
+watch([volume, muted], () => {
+  if (audio.value) audio.value.volume = muted.value ? 0 : volume.value
+})
+watch(volume, value => writeJson(VOLUME_KEY, value))
+
+/* ---------- 系统媒体控制（锁屏、耳机按键） ---------- */
+function updateMediaSession() {
+  if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: current.value.title,
+    artist: current.value.artist,
+    album: "Jwz's Blog"
+  })
+}
+
+function registerMediaActions() {
+  if (!('mediaSession' in navigator)) return
+  const actions = {
+    play,
+    pause: () => audio.value.pause(),
+    previoustrack: () => step(-1),
+    nexttrack: () => step(1)
+  }
+  for (const [action, handler] of Object.entries(actions)) {
+    try {
+      navigator.mediaSession.setActionHandler(action, handler)
+    } catch {
+      // 浏览器不支持该操作
+    }
   }
 }
 
-const setVolume = (e) => {
-  const v = parseFloat(e.target.value)
-  volume.value = v
-  isMuted.value = v === 0
-  if (audioEl.value) {
-    audioEl.value.volume = v
+/* ---------- 拖动：只有左侧歌曲信息区可以拖，按钮保持正常点击 ---------- */
+let drag = null
+let suppressClickUntil = 0
+
+const clamp = ({ x, y }) => {
+  const element = root.value
+  const width = element?.offsetWidth || 290
+  const height = element?.offsetHeight || 56
+  return {
+    x: Math.round(Math.min(Math.max(EDGE, x), Math.max(EDGE, window.innerWidth - width - EDGE))),
+    y: Math.round(Math.min(Math.max(EDGE, y), Math.max(EDGE, window.innerHeight - height - EDGE)))
   }
 }
 
-const formatTime = (s) => {
-  if (!s || isNaN(s)) return '0:00'
-  const m = Math.floor(s / 60)
-  const sec = Math.floor(s % 60)
-  return `${m}:${sec < 10 ? '0' : ''}${sec}`
+const keepInViewport = () => (position.value = clamp(position.value))
+
+function onPointerDown(event) {
+  if (event.button !== 0) return
+  const handle = event.currentTarget
+  drag = { id: event.pointerId, startX: event.clientX, startY: event.clientY, origin: { ...position.value }, moved: false }
+  handle.setPointerCapture(event.pointerId)
+  handle.addEventListener('pointermove', onPointerMove)
+  handle.addEventListener('pointerup', onPointerEnd)
+  handle.addEventListener('pointercancel', onPointerEnd)
 }
+
+function onPointerMove(event) {
+  if (!drag || event.pointerId !== drag.id) return
+  const dx = event.clientX - drag.startX
+  const dy = event.clientY - drag.startY
+  if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return
+  drag.moved = true
+  dragging.value = true
+  position.value = clamp({ x: drag.origin.x - dx, y: drag.origin.y - dy })
+}
+
+function onPointerEnd(event) {
+  const handle = event.currentTarget
+  handle.removeEventListener('pointermove', onPointerMove)
+  handle.removeEventListener('pointerup', onPointerEnd)
+  handle.removeEventListener('pointercancel', onPointerEnd)
+  if (drag?.moved) {
+    // 拖动结束后浏览器仍会派发一次 click，忽略它以免误触展开
+    suppressClickUntil = performance.now() + 350
+    writeJson(POSITION_KEY, position.value)
+  }
+  drag = null
+  dragging.value = false
+}
+
+function onHandleClick() {
+  if (performance.now() < suppressClickUntil) return
+  expanded.value = !expanded.value
+}
+
+watch(expanded, () => nextTick(keepInViewport))
 
 onMounted(() => {
-  window.addEventListener('resize', keepPlayerInViewport, { passive: true })
-  if (audioEl.value) {
-    audioEl.value.volume = volume.value
-  }
+  audio.value.volume = volume.value
+  const saved = readJson(POSITION_KEY, null)
+  if (Number.isFinite(saved?.x) && Number.isFinite(saved?.y)) position.value = clamp(saved)
+  registerMediaActions()
+  window.addEventListener('resize', keepInViewport, { passive: true })
 })
 
 onUnmounted(() => {
-  window.removeEventListener('resize', keepPlayerInViewport)
-  document.removeEventListener('mousemove', onMouseMove)
-  document.removeEventListener('mouseup', onMouseUp)
-  document.removeEventListener('touchmove', onTouchMove)
-  document.removeEventListener('touchend', onTouchEnd)
-  document.removeEventListener('pointerdown', retryAutoplay, true)
-  document.removeEventListener('keydown', retryAutoplay, true)
-  if (audioEl.value) {
-    audioEl.value.pause()
-  }
+  window.removeEventListener('resize', keepInViewport)
+  audio.value?.pause()
 })
 </script>
 
-<style scoped src="../styles/music-player.css"></style>
+<style scoped>
+.music-player {
+  position: fixed;
+  z-index: var(--z-player);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 290px;
+  max-width: calc(100vw - 16px);
+}
+
+.player-bar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 8px 6px 6px;
+  background: var(--surface-glass);
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(18px);
+  transition: border-color var(--transition-normal);
+}
+
+.music-player:hover .player-bar,
+.is-expanded .player-bar {
+  border-color: var(--hover-border);
+}
+
+.is-dragging .player-bar {
+  box-shadow: var(--shadow-lg);
+}
+
+/* 歌曲信息：点击展开，按住拖动 */
+.player-handle {
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  padding: 6px 8px;
+  text-align: left;
+  cursor: grab;
+  user-select: none;
+  border-radius: var(--radius-md);
+  touch-action: none;
+}
+
+.is-dragging .player-handle {
+  cursor: grabbing;
+}
+
+.player-handle:hover {
+  background: var(--bg-surface-hover);
+}
+
+.player-meta {
+  display: grid;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.player-title,
+.player-artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-title {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.player-artist {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+/* 跳动的音量条，暂停时静止 */
+.player-eq {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  align-items: flex-end;
+  width: 14px;
+  height: 14px;
+}
+
+.player-eq i {
+  flex: 1;
+  height: 35%;
+  background: var(--accent);
+  border-radius: 1px;
+  opacity: 0.75;
+}
+
+.player-eq i:nth-child(2) {
+  height: 70%;
+}
+
+.is-playing .player-eq i {
+  animation: equalize 0.9s ease-in-out infinite alternate;
+}
+
+.is-playing .player-eq i:nth-child(2) {
+  animation-delay: -0.3s;
+}
+
+.is-playing .player-eq i:nth-child(3) {
+  animation-delay: -0.6s;
+}
+
+@keyframes equalize {
+  from {
+    height: 20%;
+  }
+
+  to {
+    height: 100%;
+  }
+}
+
+.player-controls {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  align-items: center;
+}
+
+.player-btn {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--text-secondary);
+  border-radius: 50%;
+  transition:
+    color var(--transition-fast),
+    background-color var(--transition-fast);
+}
+
+.player-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+}
+
+.player-btn--play {
+  width: 36px;
+  height: 36px;
+  color: var(--accent);
+  background: var(--accent-muted);
+}
+
+.player-btn--play:hover {
+  color: var(--accent-hover);
+  background: var(--accent-muted);
+}
+
+/* 展开面板 */
+.player-panel {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+.player-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.player-time {
+  min-width: 34px;
+  font: 0.68rem var(--font-mono);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.player-range {
+  --fill: 0%;
+
+  flex: 1;
+  height: 18px;
+  cursor: pointer;
+  background: transparent;
+  appearance: none;
+}
+
+.player-range:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.player-range::-webkit-slider-runnable-track {
+  height: 4px;
+  background: linear-gradient(to right, var(--accent) var(--fill), var(--border-primary) var(--fill));
+  border-radius: 2px;
+}
+
+.player-range::-moz-range-track {
+  height: 4px;
+  background: linear-gradient(to right, var(--accent) var(--fill), var(--border-primary) var(--fill));
+  border-radius: 2px;
+}
+
+.player-range::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  background: var(--accent);
+  border: 2px solid var(--bg-surface);
+  border-radius: 50%;
+  appearance: none;
+}
+
+.player-range::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  background: var(--accent);
+  border: 2px solid var(--bg-surface);
+  border-radius: 50%;
+}
+
+.player-error {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--danger);
+}
+
+.player-list {
+  max-height: min(240px, 40vh);
+  margin: 0 -6px;
+  padding-top: 8px;
+  overflow-y: auto;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.player-list button {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  padding: 7px 8px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  text-align: left;
+  border-radius: var(--radius-sm);
+}
+
+.player-list button:hover {
+  color: var(--text-primary);
+  background: var(--bg-surface-hover);
+}
+
+.player-list button.is-current {
+  color: var(--accent);
+}
+
+.player-list__index {
+  font: 0.66rem var(--font-mono);
+  color: var(--text-muted);
+}
+
+.player-list__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-list__artist {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.panel-enter-active,
+.panel-leave-active {
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s var(--ease-out);
+}
+
+.panel-enter-from,
+.panel-leave-to {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+@media (width <= 480px) {
+  .music-player {
+    width: 260px;
+  }
+}
+</style>

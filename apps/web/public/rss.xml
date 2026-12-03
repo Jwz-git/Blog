@@ -1,1 +1,78 @@
-<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Jwz's Blog</title><link>https://jwz-git.github.io/Blog</link><description>技术笔记与生活随笔</description><item><title><![CDATA[我要完蛋了吗]]></title><link>https://jwz-git.github.io/Blog/articles/am-i-doomed</link><guid>https://jwz-git.github.io/Blog/articles/am-i-doomed</guid><pubDate>Sat, 28 Feb 2026 00:00:00 GMT</pubDate><description><![CDATA[围绕 Java、Go 与 Python 的选择反复纠结，在就业前景、项目经验和开发效率之间寻找更适合自己的学习路线。]]></description></item><item><title><![CDATA[反思现状]]></title><link>https://jwz-git.github.io/Blog/articles/reflection-on-the-present</link><guid>https://jwz-git.github.io/Blog/articles/reflection-on-the-present</guid><pubDate>Thu, 26 Feb 2026 00:00:00 GMT</pubDate><description><![CDATA[寒假结束前对学习状态的一次复盘：从广而不精、兴趣驱动的浅尝辄止，转向通过项目明确方向并积累能力。]]></description></item><item><title><![CDATA[情人节学习总结]]></title><link>https://jwz-git.github.io/Blog/articles/valentines-study-review</link><guid>https://jwz-git.github.io/Blog/articles/valentines-study-review</guid><pubDate>Tue, 17 Feb 2026 00:00:00 GMT</pubDate><description><![CDATA[用三天完成一个 Go 网盘项目，在数据库配置、net/http 和开发流程中边做边学，也重新审视对工具的依赖。]]></description></item><item><title><![CDATA[CMake学习笔记]]></title><link>https://jwz-git.github.io/Blog/articles/cmake-notes</link><guid>https://jwz-git.github.io/Blog/articles/cmake-notes</guid><pubDate>Fri, 10 Oct 2025 00:00:00 GMT</pubDate><description><![CDATA[从项目目录、CMakeLists.txt 编写和构建命令入手，整理 CMake 常用变量、目标、库与子目录等基础语法。]]></description></item><item><title><![CDATA[为什么会有短学期]]></title><link>https://jwz-git.github.io/Blog/articles/why-short-semester</link><guid>https://jwz-git.github.io/Blog/articles/why-short-semester</guid><pubDate>Tue, 02 Sep 2025 00:00:00 GMT</pubDate><description><![CDATA[吐槽短学期离谱安排的同时，记录爬虫项目中模拟登录、Cookie 传递与 PySide6 辅助交互的实践过程。]]></description></item><item><title><![CDATA[七夕学习体验(PySide6)]]></title><link>https://jwz-git.github.io/Blog/articles/qixi-pyside6-study</link><guid>https://jwz-git.github.io/Blog/articles/qixi-pyside6-study</guid><pubDate>Fri, 29 Aug 2025 00:00:00 GMT</pubDate><description><![CDATA[一次七夕限定的 PySide6 学习记录：从 Qt Designer 设计界面、绑定功能，到使用打包工具生成桌面程序。]]></description></item><item><title><![CDATA[一些想法]]></title><link>https://jwz-git.github.io/Blog/articles/some-thoughts</link><guid>https://jwz-git.github.io/Blog/articles/some-thoughts</guid><pubDate>Sun, 20 Jul 2025 00:00:00 GMT</pubDate><description><![CDATA[记录博客初版从想法拖延到实际完成的过程，以及借助工具边做边学后，对计划、技术积累和行动力的一点反思。]]></description></item></channel></rss>
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Jwz&apos;s Blog</title>
+    <link>https://jwz-git.github.io/Blog/</link>
+    <description>Jwz 的个人博客，记录编程学习中的技术笔记，也写写生活里的随笔。</description>
+    <language>zh-CN</language>
+    <atom:link href="https://jwz-git.github.io/Blog/rss.xml" rel="self" type="application/rss+xml"/>
+    <lastBuildDate>Sat, 28 Feb 2026 00:00:00 GMT</lastBuildDate>
+    <item>
+      <title>我要完蛋了吗</title>
+      <link>https://jwz-git.github.io/Blog/articles/am-i-doomed</link>
+      <guid isPermaLink="true">https://jwz-git.github.io/Blog/articles/am-i-doomed</guid>
+      <pubDate>Sat, 28 Feb 2026 00:00:00 GMT</pubDate>
+      <category>思考</category>
+      <category>迷茫</category>
+      <category>碎碎念</category>
+      <description>围绕 Java、Go 与 Python 的选择反复纠结，在就业前景、项目经验和开发效率之间寻找更适合自己的学习路线。</description>
+    </item>
+    <item>
+      <title>反思现状</title>
+      <link>https://jwz-git.github.io/Blog/articles/reflection-on-the-present</link>
+      <guid isPermaLink="true">https://jwz-git.github.io/Blog/articles/reflection-on-the-present</guid>
+      <pubDate>Thu, 26 Feb 2026 00:00:00 GMT</pubDate>
+      <category>总结</category>
+      <category>思考</category>
+      <description>寒假结束前对学习状态的一次复盘：从广而不精、兴趣驱动的浅尝辄止，转向通过项目明确方向并积累能力。</description>
+    </item>
+    <item>
+      <title>情人节学习总结</title>
+      <link>https://jwz-git.github.io/Blog/articles/valentines-study-review</link>
+      <guid isPermaLink="true">https://jwz-git.github.io/Blog/articles/valentines-study-review</guid>
+      <pubDate>Tue, 17 Feb 2026 00:00:00 GMT</pubDate>
+      <category>总结</category>
+      <category>无能</category>
+      <category>碎碎念</category>
+      <description>用三天完成一个 Go 网盘项目，在数据库配置、net/http 和开发流程中边做边学，也重新审视对工具的依赖。</description>
+    </item>
+    <item>
+      <title>CMake学习笔记</title>
+      <link>https://jwz-git.github.io/Blog/articles/cmake-notes</link>
+      <guid isPermaLink="true">https://jwz-git.github.io/Blog/articles/cmake-notes</guid>
+      <pubDate>Fri, 10 Oct 2025 00:00:00 GMT</pubDate>
+      <category>学习</category>
+      <category>笔记</category>
+      <description>从项目目录、CMakeLists.txt 编写和构建命令入手，整理 CMake 常用变量、目标、库与子目录等基础语法。</description>
+    </item>
+    <item>
+      <title>为什么会有短学期</title>
+      <link>https://jwz-git.github.io/Blog/articles/why-short-semester</link>
+      <guid isPermaLink="true">https://jwz-git.github.io/Blog/articles/why-short-semester</guid>
+      <pubDate>Tue, 02 Sep 2025 00:00:00 GMT</pubDate>
+      <category>无语</category>
+      <category>抱怨</category>
+      <category>思考</category>
+      <description>吐槽短学期离谱安排的同时，记录爬虫项目中模拟登录、Cookie 传递与 PySide6 辅助交互的实践过程。</description>
+    </item>
+    <item>
+      <title>七夕学习体验(PySide6)</title>
+      <link>https://jwz-git.github.io/Blog/articles/qixi-pyside6-study</link>
+      <guid isPermaLink="true">https://jwz-git.github.io/Blog/articles/qixi-pyside6-study</guid>
+      <pubDate>Fri, 29 Aug 2025 00:00:00 GMT</pubDate>
+      <category>感想</category>
+      <category>无能</category>
+      <category>碎碎念</category>
+      <description>一次七夕限定的 PySide6 学习记录：从 Qt Designer 设计界面、绑定功能，到使用打包工具生成桌面程序。</description>
+    </item>
+    <item>
+      <title>一些想法</title>
+      <link>https://jwz-git.github.io/Blog/articles/some-thoughts</link>
+      <guid isPermaLink="true">https://jwz-git.github.io/Blog/articles/some-thoughts</guid>
+      <pubDate>Sun, 20 Jul 2025 00:00:00 GMT</pubDate>
+      <category>思考</category>
+      <category>碎碎念</category>
+      <description>记录博客初版从想法拖延到实际完成的过程，以及借助工具边做边学后，对计划、技术积累和行动力的一点反思。</description>
+    </item>
+  </channel>
+</rss>

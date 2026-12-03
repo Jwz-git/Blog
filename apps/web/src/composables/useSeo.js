@@ -1,30 +1,90 @@
 import { watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { articles } from '../generated/articles.js'
-import { assetUrl } from '../utils/assets.js'
-const setMeta = (selector, attr, value) => {
-  let element = document.head.querySelector(selector)
-  if (!element) { element = document.createElement('meta'); document.head.appendChild(element) }
-  Object.entries(attr).forEach(([key,val]) => element.setAttribute(key,val))
-  element.setAttribute('content', value)
+import { publishedArticles } from './useManagedArticles.js'
+import { absoluteUrl, pageTitle, site } from '../config/site.js'
+
+function setMeta(attribute, key, content) {
+  let element = document.head.querySelector(`meta[${attribute}="${key}"]`)
+  if (!content) {
+    element?.remove()
+    return
+  }
+  if (!element) {
+    element = document.createElement('meta')
+    element.setAttribute(attribute, key)
+    document.head.appendChild(element)
+  }
+  element.setAttribute('content', content)
 }
+
+function setCanonical(href) {
+  let link = document.head.querySelector('link[rel="canonical"]')
+  if (!link) {
+    link = document.createElement('link')
+    link.rel = 'canonical'
+    document.head.appendChild(link)
+  }
+  link.href = href
+}
+
+function setJsonLd(data) {
+  document.getElementById('article-jsonld')?.remove()
+  if (!data) return
+  const script = document.createElement('script')
+  script.id = 'article-jsonld'
+  script.type = 'application/ld+json'
+  script.textContent = JSON.stringify(data)
+  document.head.appendChild(script)
+}
+
+/** 根据当前路由同步页面标题、描述、Open Graph、canonical 与文章结构化数据。 */
 export function useSeo() {
   const route = useRoute()
-  watch(() => route.fullPath, () => {
-    const article = route.name === 'ArticleDetail' ? articles.find(item => item.slug === route.params.slug) : null
-    const title = article ? `${article.title} · Jwz's Blog` : `${route.meta.title || 'Jwz’s Blog'}`
-    const description = article?.summary || '记录学习与思考，技术笔记与生活随笔。'
-    const canonical = new URL(route.path.replace(/^\//,''), import.meta.env.VITE_SITE_URL || location.origin + import.meta.env.BASE_URL).href
-    document.title = title
-    setMeta('meta[name="description"]', { name:'description' }, description)
-    setMeta('meta[property="og:title"]', { property:'og:title' }, title)
-    setMeta('meta[property="og:description"]', { property:'og:description' }, description)
-    setMeta('meta[property="og:url"]', { property:'og:url' }, canonical)
-    if (article?.cover) setMeta('meta[property="og:image"]', { property:'og:image' }, new URL(assetUrl(article.cover), location.origin).href)
-    let link = document.head.querySelector('link[rel="canonical"]')
-    if (!link) { link=document.createElement('link'); link.rel='canonical'; document.head.appendChild(link) }
-    link.href = canonical
-    document.getElementById('article-jsonld')?.remove()
-    if (article) { const script=document.createElement('script'); script.id='article-jsonld'; script.type='application/ld+json'; script.textContent=JSON.stringify({'@context':'https://schema.org','@type':'BlogPosting',headline:article.title,datePublished:article.date,dateModified:article.updated,description:article.summary,url:canonical}); document.head.appendChild(script) }
-  }, { immediate:true })
+
+  watch(
+    () => [route.fullPath, publishedArticles.value],
+    () => {
+      const article =
+        route.name === 'ArticleDetail' ? publishedArticles.value.find(item => item.slug === route.params.slug) : null
+      const missing = route.name === 'ArticleDetail' && !article
+      const title = article
+        ? pageTitle(article.title)
+        : missing
+          ? pageTitle('文章不存在')
+          : route.meta.fullTitle || pageTitle(route.meta.title)
+      const description = article?.summary || route.meta.description || site.description
+      const url = absoluteUrl(route.path)
+      const image = absoluteUrl(article?.cover || site.avatar)
+
+      document.title = title
+      setMeta('name', 'description', description)
+      setMeta('name', 'robots', route.meta.noindex || missing ? 'noindex' : '')
+      setMeta('property', 'og:site_name', site.name)
+      setMeta('property', 'og:type', article ? 'article' : 'website')
+      setMeta('property', 'og:title', title)
+      setMeta('property', 'og:description', description)
+      setMeta('property', 'og:url', url)
+      setMeta('property', 'og:image', image)
+      setMeta('property', 'article:published_time', article?.date)
+      setMeta('property', 'article:modified_time', article?.updated)
+      setCanonical(url)
+      setJsonLd(
+        article && {
+          '@context': 'https://schema.org',
+          '@type': 'BlogPosting',
+          headline: article.title,
+          description: article.summary,
+          datePublished: article.date,
+          dateModified: article.updated,
+          keywords: article.tags.join(', '),
+          inLanguage: 'zh-CN',
+          image,
+          url,
+          mainEntityOfPage: url,
+          author: { '@type': 'Person', name: site.author }
+        }
+      )
+    },
+    { immediate: true }
+  )
 }

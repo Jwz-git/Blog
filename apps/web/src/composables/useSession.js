@@ -1,33 +1,34 @@
 import { ref } from 'vue'
-import { apiBase, serverFeaturesEnabled } from '../config/server.js'
+import { serverFeaturesEnabled } from '../config/server.js'
+import { apiRequest } from '../utils/api.js'
 
+/** 当前登录用户：{ id, login, avatarUrl, role } 或 null。全站共享。 */
 export const currentUser = ref(null)
 export const sessionLoading = ref(false)
-let loaded = false
-let loadPromise = null
 
-export async function loadSession(force = false) {
-  if (!serverFeaturesEnabled) return currentUser.value
-  if (loadPromise) return loadPromise
-  if (loaded && !force) return currentUser.value
-  loaded = true
+let loaded = false
+let pending = null
+
+export function loadSession(force = false) {
+  if (!serverFeaturesEnabled) return Promise.resolve(null)
+  if (pending) return pending
+  if (loaded && !force) return Promise.resolve(currentUser.value)
   sessionLoading.value = true
-  loadPromise = (async () => {
-    try {
-      const response = await fetch(`${apiBase}/me`, { credentials: 'include' })
-      currentUser.value = response.ok ? await response.json() : null
-    } catch {
-      currentUser.value = null
-    } finally {
+  pending = apiRequest('/me')
+    .then(user => (currentUser.value = user || null))
+    .catch(() => (currentUser.value = null))
+    .finally(() => {
+      loaded = true
       sessionLoading.value = false
-      loadPromise = null
-    }
-    return currentUser.value
-  })()
-  return loadPromise
+      pending = null
+    })
+  return pending
 }
 
 export async function logout() {
-  await fetch(`${apiBase}/auth/logout`, { method: 'POST', credentials: 'include' })
-  currentUser.value = null
+  try {
+    await apiRequest('/auth/logout', { method: 'POST' })
+  } finally {
+    currentUser.value = null
+  }
 }

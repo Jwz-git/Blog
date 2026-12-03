@@ -1,0 +1,107 @@
+/*
+ * highlight.js 代码高亮配色（深色 / 浅色两套）。
+ * 不再引入 highlight.js 自带主题，所有颜色都由这里的变量控制。
+ */
+:root {
+  --hl-comment: #7a808b;
+  --hl-keyword: #c678dd;
+  --hl-string: #98c379;
+  --hl-number: #d19a66;
+  --hl-builtin: #e5c07b;
+  --hl-function: #61afef;
+  --hl-variable: #e06c75;
+  --hl-symbol: #56b6c2;
+  --hl-plain: #abb2bf;
+}
+
+:root[data-theme='light'] {
+  --hl-comment: #6a737d;
+  --hl-keyword: #7a3e9d;
+  --hl-string: #2f6f44;
+  --hl-number: #9a4d12;
+  --hl-builtin: #7b5600;
+  --hl-function: #175fa3;
+  --hl-variable: #a12835;
+  --hl-symbol: #176b72;
+  --hl-plain: var(--code-text);
+}
+
+.hljs-comment,
+.hljs-quote {
+  font-style: italic;
+  color: var(--hl-comment);
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-type,
+.hljs-section,
+.hljs-doctag {
+  color: var(--hl-keyword);
+}
+
+.hljs-string,
+.hljs-addition,
+.hljs-regexp,
+.hljs-meta .hljs-string {
+  color: var(--hl-string);
+}
+
+.hljs-number,
+.hljs-literal,
+.hljs-attr,
+.hljs-attribute,
+.hljs-selector-class,
+.hljs-selector-attr,
+.hljs-selector-pseudo {
+  color: var(--hl-number);
+}
+
+.hljs-built_in,
+.hljs-title.class_,
+.hljs-title.class_.inherited__ {
+  color: var(--hl-builtin);
+}
+
+.hljs-title,
+.hljs-title.function_,
+.hljs-function .hljs-title,
+.hljs-selector-id,
+.hljs-meta {
+  color: var(--hl-function);
+}
+
+.hljs-variable,
+.hljs-template-variable,
+.hljs-deletion,
+.hljs-name,
+.hljs-tag,
+.hljs-property {
+  color: var(--hl-variable);
+}
+
+.hljs-symbol,
+.hljs-bullet,
+.hljs-char.escape_,
+.hljs-link {
+  color: var(--hl-symbol);
+}
+
+.hljs-params,
+.hljs-subst,
+.hljs-punctuation,
+.hljs-operator {
+  color: var(--hl-plain);
+}
+
+.hljs-section {
+  font-weight: 600;
+}
+
+.hljs-emphasis {
+  font-style: italic;
+}
+
+.hljs-strong {
+  font-weight: 600;
+}

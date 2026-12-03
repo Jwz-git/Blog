@@ -2,15 +2,27 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <link rel="icon" type="image/svg+xml" href="%BASE_URL%image/favicon.svg?v=2" />
-  <meta name="description" content="Jwz 的技术笔记与生活随笔" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Jwz's Blog · 技术笔记与生活随笔</title>
+  <meta name="description" content="Jwz 的个人博客，记录编程学习中的技术笔记，也写写生活里的随笔。" />
+  <meta name="theme-color" content="#0b0c0c" />
   <meta property="og:type" content="website" />
-  <script>try{const t=localStorage.getItem('theme')||'system';document.documentElement.dataset.theme=t==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):t}catch(e){}</script>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Jwz's Blog</title>
+  <meta property="og:site_name" content="Jwz's Blog" />
+  <link rel="icon" type="image/svg+xml" href="%BASE_URL%image/favicon.svg?v=2" />
+  <link rel="alternate" type="application/rss+xml" title="Jwz's Blog" href="%BASE_URL%rss.xml" />
+  <!-- 在页面渲染前应用主题，避免浅色/深色闪烁；逻辑与 src/composables/useTheme.js 一致 -->
+  <script>
+    try {
+      var preference = localStorage.getItem('theme') || 'system'
+      var theme = preference === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : preference
+      document.documentElement.dataset.theme = theme
+      document.querySelector('meta[name="theme-color"]').setAttribute('content', theme === 'dark' ? '#0b0c0c' : '#f4f1e9')
+    } catch (e) {}
+  </script>
 </head>
 <body>
   <div id="app"></div>
+  <noscript>这个博客需要启用 JavaScript 才能正常浏览。</noscript>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

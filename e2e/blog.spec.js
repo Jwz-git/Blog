@@ -1,10 +1,52 @@
 import { test, expect } from '@playwright/test'
-test('home, article search and 404 work', async ({page}) => {
-  await page.goto('/'); await expect(page.locator('h1')).toBeVisible()
-  await page.goto('/articles'); await page.getByPlaceholder('搜索文章标题或标签...').fill('CMake'); await expect(page.getByText('CMake学习笔记')).toBeVisible()
-  await page.goto('/missing-page'); await expect(page.getByRole('heading', { name: '404' })).toBeVisible()
+
+const admin = { id: '1', login: 'admin', avatarUrl: '', role: 'admin' }
+const reader = { id: '2', login: 'reader', avatarUrl: '', role: 'user' }
+
+/** 模拟 VPS 接口：/me 返回指定用户，其余互动接口返回空数据。 */
+async function mockApi(page, user = null, { comments = [] } = {}) {
+  await page.route('**/api/v1/**', route => {
+    const url = new URL(route.request().url())
+    if (url.pathname.endsWith('/me')) return route.fulfill({ json: user })
+    if (url.pathname.endsWith('/stats')) return route.fulfill({ json: { views: 12, likes: 3, liked: false } })
+    if (url.pathname.endsWith('/views')) return route.fulfill({ json: { ok: true, counted: true } })
+    if (url.pathname.endsWith('/comments') && route.request().method() === 'GET') return route.fulfill({ json: comments })
+    return route.fulfill({ status: 201, json: { ok: true } })
+  })
+}
+
+test('home, article search and 404 work', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('h1')).toBeVisible()
+  await page.goto('/articles')
+  await page.getByPlaceholder('搜索标题、标签或正文…').fill('CMake')
+  await expect(page.getByRole('heading', { name: 'CMake学习笔记' })).toBeVisible()
+  await expect(page).toHaveURL(/q=CMake/)
+  await page.goto('/missing-page')
+  await expect(page.getByRole('heading', { name: '404' })).toBeVisible()
 })
-test('theme choice persists', async ({page}) => { await page.goto('/'); await page.getByRole('button',{name:/当前主题/}).click(); await page.reload(); await expect(page.locator('html')).toHaveAttribute('data-theme',/light|dark/) })
+
+test('article filters are kept in the URL', async ({ page }) => {
+  await page.goto('/articles')
+  await page.getByRole('group', { name: '分类' }).getByRole('button', { name: /知识/ }).click()
+  await expect(page).toHaveURL(/type=%E7%9F%A5%E8%AF%86/)
+  await expect(page.locator('.article-card')).toHaveCount(1)
+  await page.reload()
+  await expect(page.locator('.article-card')).toHaveCount(1)
+  await page.getByRole('button', { name: '清除全部' }).click()
+  await expect(page).toHaveURL(/\/articles$/)
+  await expect(page.locator('.article-card').first()).toBeVisible()
+  await page.goto('/tags/%E6%80%9D%E8%80%83')
+  await expect(page).toHaveURL(/\/articles\?tag=/)
+})
+
+test('theme choice persists', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /当前主题/ }).click()
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', /light|dark/)
+})
+
 test('light theme keeps code blocks readable', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('theme', 'light'))
   await page.goto('/articles/cmake-notes')
@@ -13,21 +55,125 @@ test('light theme keeps code blocks readable', async ({ page }) => {
   await expect(code).toHaveCSS('color', 'rgb(48, 53, 47)')
   await expect(page.locator('.article-content pre').first()).toHaveCSS('background-color', 'rgb(238, 233, 223)')
 })
+
+test('code blocks can be copied', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/articles/cmake-notes')
+  const button = page.locator('[data-copy-code]').first()
+  await button.click()
+  await expect(button).toContainText('已复制')
+  const copied = await page.evaluate(() => navigator.clipboard.readText())
+  expect(copied.length).toBeGreaterThan(0)
+})
+
 test('articles with a table of contents use vertical reading progress', async ({ page }) => {
   await page.goto('/articles/cmake-notes')
   await expect(page.getByRole('progressbar')).toHaveCount(0)
   const progress = page.locator('.toc-nav')
   await expect(progress).toHaveCSS('--toc-progress', '0%')
-  await page.locator('.article-content').evaluate(element => window.scrollTo(0, element.offsetTop + element.offsetHeight))
-  await expect.poll(async () => Number((await progress.evaluate(element => getComputedStyle(element).getPropertyValue('--toc-progress'))).replace('%', ''))).toBeGreaterThan(95)
+  await page.locator('.article-content').evaluate(element => {
+    window.scrollTo(0, element.getBoundingClientRect().bottom + window.scrollY)
+  })
+  await expect
+    .poll(async () =>
+      Number((await progress.evaluate(element => getComputedStyle(element).getPropertyValue('--toc-progress'))).replace('%', ''))
+    )
+    .toBeGreaterThan(95)
   await expect(page.locator('.toc-sidebar')).toHaveCSS('position', 'sticky')
 })
+
+test('narrow screens get a collapsible table of contents', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/articles/cmake-notes')
+  await expect(page.locator('.toc-sidebar')).toBeHidden()
+  const toc = page.locator('.toc-inline')
+  await toc.locator('summary').click()
+  const link = toc.locator('nav a').nth(2)
+  const id = (await link.getAttribute('href')).slice(1)
+  await link.click()
+  await expect(toc).not.toHaveAttribute('open', '')
+  await expect.poll(() => page.evaluate(target => document.getElementById(target).getBoundingClientRect().top, id)).toBeLessThan(160)
+})
+
 test('article covers live on list cards, not detail headers', async ({ page }) => {
   await page.goto('/articles')
   await expect(page.locator('.article-card-media img').first()).toBeVisible()
   await page.locator('.article-card').first().click()
   await expect(page.locator('.article-header .header-cover')).toHaveCount(0)
 })
+
+test('arrow keys switch articles but not while typing a comment', async ({ page }) => {
+  await mockApi(page, reader)
+  await page.goto('/articles/reflection-on-the-present')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('反思现状')
+  const input = page.getByLabel('写评论')
+  await input.click()
+  await page.keyboard.press('ArrowLeft')
+  await expect(page).toHaveURL(/reflection-on-the-present/)
+  await input.blur()
+  await page.keyboard.press('ArrowRight')
+  await expect(page).toHaveURL(/am-i-doomed/)
+})
+
+test('comments render as threads and replies keep their parent', async ({ page }) => {
+  const comments = [
+    {
+      id: '1',
+      articleSlug: 'am-i-doomed',
+      body: '写得很真诚',
+      status: 'visible',
+      parentId: null,
+      createdAt: '2026-03-01T08:00:00.000Z',
+      updatedAt: '2026-03-01T08:00:00.000Z',
+      author: { id: '3', login: 'alice', avatarUrl: '', role: 'user' }
+    },
+    {
+      id: '2',
+      articleSlug: 'am-i-doomed',
+      body: '谢谢！',
+      status: 'visible',
+      parentId: '1',
+      createdAt: '2026-03-01T09:00:00.000Z',
+      updatedAt: '2026-03-01T09:00:00.000Z',
+      author: admin
+    }
+  ]
+  await mockApi(page, reader, { comments })
+  let posted = null
+  await page.route('**/api/v1/articles/am-i-doomed/comments', route => {
+    if (route.request().method() === 'POST') {
+      posted = route.request().postDataJSON()
+      return route.fulfill({ status: 201, json: { id: '3' } })
+    }
+    return route.fulfill({ json: comments })
+  })
+  await page.goto('/articles/am-i-doomed')
+  await expect(page.locator('.comment')).toHaveCount(2)
+  await expect(page.locator('.comment.is-reply')).toContainText('回复 @alice')
+  await expect(page.locator('.comment.is-reply')).toContainText('博主')
+  await page.locator('.comment').first().getByRole('button', { name: '回复' }).click()
+  await page.getByLabel('回复 @alice').fill('同感')
+  await page.getByRole('button', { name: '发布回复' }).click()
+  await expect.poll(() => posted).toEqual({ body: '同感', parentId: '1' })
+})
+
+test.describe('touch screens', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 780 } })
+
+  test('music player buttons respond to taps', async ({ page }) => {
+    await page.goto('/')
+    const player = page.getByRole('region', { name: '音乐播放器' })
+    const title = player.locator('.player-title')
+    const first = await title.textContent()
+    await player.getByRole('button', { name: '下一首' }).tap()
+    await expect(title).not.toHaveText(first)
+    const handle = player.locator('.player-handle')
+    await handle.tap()
+    await expect(handle).toHaveAttribute('aria-expanded', 'true')
+    await expect(player.getByRole('list', { name: '播放列表' })).toBeVisible()
+  })
+})
+
 test('VPS writing entry and route are restricted to administrators', async ({ page }) => {
   await page.route('**/api/v1/me', route => route.fulfill({ json: null }))
   await page.goto('/')
@@ -36,36 +182,49 @@ test('VPS writing entry and route are restricted to administrators', async ({ pa
   await page.goto('/write')
   await expect(page).toHaveURL('/')
 })
+
 test('writing studio keeps drafts when saving and creating articles', async ({ page }) => {
   test.setTimeout(60000)
-  await page.route('**/api/v1/me', route => route.fulfill({ json: { id: '1', login: 'admin', avatarUrl: '', role: 'admin' } }))
+  await page.route('**/api/v1/me', route => route.fulfill({ json: admin }))
   await page.goto('/write')
   await expect(page.locator('.draft-item.published')).toHaveCount(7)
+  const title = page.getByLabel('标题', { exact: true })
+  const editor = page.locator('.markdown-editor textarea')
   await page.getByRole('button', { name: '新建', exact: true }).click()
-  await page.getByLabel('标题').fill('Vue 写作测试')
-  await page.locator('.markdown-editor textarea').fill('## 第一节\n\n这是预览正文，~~仅删除这段~~，其余正常。')
+  await title.fill('Vue 写作测试')
+  await editor.fill('## 第一节\n\n这是预览正文，~~仅删除这段~~，其余正常。')
   await expect(page.locator('.preview-article')).toContainText('Vue 写作测试')
   await expect(page.locator('.preview-article')).toContainText('这是预览正文')
   await expect(page.locator('.preview-article del')).toHaveText('仅删除这段')
   await page.locator('.image-picker input').setInputFiles('apps/web/public/image/4.png')
   await page.locator('.image-insert').click()
-  await expect(page.locator('.markdown-editor textarea')).toHaveValue(/\/image\/4\.png/)
+  await expect(editor).toHaveValue(/\/image\/4\.png/)
+  await expect(page.locator('.preview-article img')).toHaveAttribute('src', /^blob:/)
   page.once('dialog', dialog => dialog.accept('renamed.png'))
   await page.getByRole('button', { name: '重命名图片：4.png' }).click()
-  await expect(page.locator('.markdown-editor textarea')).toHaveValue(/\/image\/renamed\.png/)
+  await expect(editor).toHaveValue(/\/image\/renamed\.png/)
   await page.getByRole('button', { name: '删除图片：renamed.png' }).click()
-  await expect(page.locator('.markdown-editor textarea')).not.toHaveValue(/\/image\/renamed\.png/)
+  await expect(editor).not.toHaveValue(/\/image\/renamed\.png/)
   await page.locator('.cover-drop input').setInputFiles('apps/web/public/image/5.png')
   page.once('dialog', dialog => dialog.accept('cover-renamed.png'))
   await page.getByRole('button', { name: '重命名', exact: true }).click()
   await expect(page.locator('.cover-file')).toContainText('cover-renamed.png')
+
+  // 格式工具的修改可以撤销
+  await editor.fill('撤销测试')
+  await editor.selectText()
+  await page.getByTitle('粗体（Ctrl+B）').click()
+  await expect(editor).toHaveValue('**撤销测试**')
+  await page.keyboard.press('Control+z')
+  await expect(editor).toHaveValue('撤销测试')
+
   await page.getByRole('button', { name: '新建', exact: true }).click()
   await expect(page.locator('.draft-item').filter({ hasText: 'Vue 写作测试' })).toBeVisible()
-  await expect(page.getByLabel('标题')).toHaveValue('')
-  await page.getByLabel('标题').fill('第二篇草稿')
-  await page.getByRole('button', { name: '保存', exact: true }).click()
-  await expect(page.locator('.draft-item').filter({ hasText: '第二篇草稿' })).toBeVisible()
+  await expect(title).toHaveValue('')
+  await title.fill('第二篇草稿')
+  await page.keyboard.press('Control+s')
   await expect(page.getByText('已保存', { exact: true })).toBeVisible()
+  await expect(page.locator('.draft-item').filter({ hasText: '第二篇草稿' })).toBeVisible()
   await page.goto('/articles')
   await expect(page.getByText('第二篇草稿', { exact: true })).toHaveCount(0)
   await page.goto('/write')
@@ -73,7 +232,13 @@ test('writing studio keeps drafts when saving and creating articles', async ({ p
   await page.getByRole('button', { name: '发布', exact: true }).click()
   await page.goto('/articles')
   await expect(page.getByText('第二篇草稿', { exact: true })).toBeVisible()
+
+  // 打开仓库文章但不修改，不应产生本地修改记录
   await page.goto('/write')
+  await page.locator('.draft-item.published').filter({ hasText: 'CMake学习笔记' }).getByRole('button').first().click()
+  await page.getByRole('button', { name: '新建', exact: true }).click()
+  await expect(page.locator('.draft-item.published').filter({ hasText: 'CMake学习笔记' })).toContainText('已发布')
+
   page.once('dialog', dialog => dialog.accept())
   await page.locator('.draft-item').filter({ hasText: 'Vue 写作测试' }).getByRole('button', { name: /删除文章/ }).click()
   await page.getByRole('button', { name: /垃圾箱/ }).click()
@@ -86,4 +251,26 @@ test('writing studio keeps drafts when saving and creating articles', async ({ p
   page.once('dialog', dialog => dialog.accept())
   await page.getByRole('button', { name: '清空垃圾箱' }).click()
   await expect(page.locator('.trash-box')).toHaveCount(0)
+})
+
+test('writing studio survives every article being moved to the trash', async ({ page }) => {
+  await page.route('**/api/v1/me', route => route.fulfill({ json: admin }))
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return
+    sessionStorage.setItem('seeded', '1')
+    const records = ['am-i-doomed', 'reflection-on-the-present', 'valentines-study-review', 'cmake-notes', 'why-short-semester', 'qixi-pyside6-study', 'some-thoughts'].map(slug => ({
+      id: `static-${slug}`,
+      status: 'trash',
+      previousStatus: 'published',
+      deletedAt: '2026-03-01T00:00:00.000Z',
+      modified: true,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      content: { title: slug, slug, date: '2026-01-01', type: '随笔', tags: ['测试'], series: '', summary: '', cover: '', coverPosition: 'center', body: '正文' }
+    }))
+    localStorage.setItem('jwz-managed-articles-v1', JSON.stringify(records))
+  })
+  await page.goto('/write')
+  await expect(page.getByLabel('标题', { exact: true })).toHaveValue('')
+  await expect(page.locator('.draft-item.published')).toHaveCount(0)
 })
