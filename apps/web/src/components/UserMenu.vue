@@ -35,22 +35,33 @@
         </div>
       </Transition>
     </template>
+
+    <Transition name="pop">
+      <p v-if="loginNotice" class="login-notice" role="alert">
+        <span>{{ loginNotice }}</span>
+        <button type="button" aria-label="关闭提示" @click="loginNotice = ''">
+          <AppIcon name="close" :size="14" />
+        </button>
+      </p>
+    </Transition>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import AppIcon from './AppIcon.vue'
 import { serverFeaturesEnabled } from '../config/server.js'
 import { currentUser, loadSession, logout, sessionLoading } from '../composables/useSession.js'
-import { loginUrl } from '../utils/api.js'
+import { loginProblems, loginUrl } from '../utils/api.js'
 
 const route = useRoute()
+const router = useRouter()
 const root = ref(null)
 const trigger = ref(null)
 const open = ref(false)
 const loggingOut = ref(false)
+const loginNotice = ref('')
 
 const isAdmin = computed(() => currentUser.value?.role === 'admin')
 const initial = computed(() => currentUser.value?.login?.slice(0, 1).toUpperCase() || '?')
@@ -78,6 +89,22 @@ const onKeydown = event => {
 
 watch(() => route.fullPath, () => (open.value = false))
 
+// 登录没有完成时，服务端会带着 ?login=failed|unavailable 跳回原页面：显示提示后把参数从地址栏去掉
+let noticeTimer = 0
+watch(
+  () => route.query.login,
+  problem => {
+    if (!problem) return
+    loginNotice.value = Object.hasOwn(loginProblems, problem) ? loginProblems[problem] : loginProblems.failed
+    clearTimeout(noticeTimer)
+    noticeTimer = setTimeout(() => (loginNotice.value = ''), 8000)
+    const query = { ...route.query }
+    delete query.login
+    router.replace({ query, hash: route.hash })
+  },
+  { immediate: true }
+)
+
 onMounted(() => {
   loadSession()
   document.addEventListener('pointerdown', onPointerDown)
@@ -85,6 +112,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  clearTimeout(noticeTimer)
   document.removeEventListener('pointerdown', onPointerDown)
   document.removeEventListener('keydown', onKeydown)
 })
@@ -196,6 +224,44 @@ onUnmounted(() => {
 
 .user-popover a:hover,
 .user-popover button:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: var(--bg-surface-hover);
+}
+
+.login-notice {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 32px));
+  margin: 0;
+  padding: 10px 10px 10px 14px;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-primary);
+  border-left: 3px solid var(--danger);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  transform-origin: top right;
+}
+
+.login-notice button {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  color: var(--text-muted);
+  border-radius: var(--radius-sm);
+}
+
+.login-notice button:hover {
   color: var(--text-primary);
   background: var(--bg-surface-hover);
 }

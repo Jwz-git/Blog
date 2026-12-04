@@ -53,10 +53,12 @@
               <tbody>
                 <tr v-for="item in filteredComments" :key="item.id">
                   <td class="cell-user">
-                    <img v-if="item.author.avatarUrl" :src="item.author.avatarUrl" alt="" loading="lazy" />
-                    <span>{{ item.author.login }}</span>
+                    <span class="cell-user__inner">
+                      <img v-if="item.author.avatarUrl" :src="item.author.avatarUrl" alt="" loading="lazy" />
+                      <span>{{ item.author.login }}</span>
+                    </span>
                   </td>
-                  <td class="cell-body">{{ item.body }}</td>
+                  <td class="cell-body" :class="{ 'is-removed': isRemoved(item) }">{{ bodyText(item) }}</td>
                   <td class="cell-article">
                     <RouterLink :to="`/articles/${item.articleSlug}`">{{ articleTitle(item.articleSlug) }}</RouterLink>
                   </td>
@@ -67,7 +69,12 @@
                     <span class="status" :class="`status--${item.status}`">{{ statusLabels[item.status] || item.status }}</span>
                   </td>
                   <td class="cell-actions">
-                    <button v-if="item.status !== 'visible'" type="button" :disabled="busy === item.id" @click="moderate(item, 'visible')">
+                    <button
+                      v-if="item.status !== 'visible' && !isRemoved(item)"
+                      type="button"
+                      :disabled="busy === item.id"
+                      @click="moderate(item, 'visible')"
+                    >
                       恢复显示
                     </button>
                     <button v-if="item.status === 'visible'" type="button" :disabled="busy === item.id" @click="moderate(item, 'hidden')">
@@ -90,7 +97,10 @@
               </tbody>
             </table>
           </div>
-          <p class="admin-hint">「删除」后读者将看不到这条评论，仍可恢复；「彻底删除」会从数据库中移除且无法恢复。最多显示最近 200 条。</p>
+          <p class="admin-hint">
+            「删除」后读者将看不到这条评论，之后仍可恢复；作者自己删除的评论内容已清除，只能彻底删除。「彻底删除」会从数据库中移除且无法恢复，它的回复会保留为独立评论。最多显示最近
+            200 条。
+          </p>
         </section>
 
         <section class="admin-section" aria-labelledby="users-title">
@@ -176,6 +186,9 @@ const filteredComments = computed(() =>
 const titles = computed(() => new Map(publishedArticles.value.map(article => [article.slug, article.title])))
 const articleTitle = slug => titles.value.get(slug) || slug
 const formatJoin = value => new Date(value).toLocaleDateString('zh-CN')
+// 作者删除评论时，服务端会把正文替换成 [deleted]
+const isRemoved = item => item.status === 'deleted' && item.body === '[deleted]'
+const bodyText = item => (isRemoved(item) ? '作者已删除，内容已清除' : item.body)
 
 let noticeTimer = 0
 function flash(text, error = false) {
@@ -407,11 +420,15 @@ tbody tr:last-child td {
   border-bottom: 0;
 }
 
+/* 单元格本身保持 table-cell，否则边框和行高会与同一行的其他单元格错开 */
 .cell-user {
-  display: flex;
+  white-space: nowrap;
+}
+
+.cell-user__inner {
+  display: inline-flex;
   gap: 8px;
   align-items: center;
-  white-space: nowrap;
 }
 
 .cell-user img {
@@ -426,6 +443,12 @@ tbody tr:last-child td {
   color: var(--text-secondary);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.cell-body.is-removed {
+  font-style: italic;
+  color: var(--text-muted);
+  white-space: normal;
 }
 
 .cell-article {

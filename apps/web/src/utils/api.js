@@ -1,19 +1,28 @@
 import { apiBase } from '../config/server.js'
 
+/** 服务端错误码（响应体里的 error 字段）对应的提示 */
 const messages = {
   authentication_required: '请先登录',
   user_banned: '你的账号已被限制互动',
   admin_required: '需要管理员权限',
   invalid_origin: '请求来源未通过校验，请刷新页面后重试',
+  invalid_request: '请求格式有误，请刷新页面后重试',
   invalid_comment: '评论内容不能为空，且不超过 2000 字',
   invalid_parent_comment: '要回复的评论已不存在',
   invalid_slug: '文章地址无效',
   invalid_status: '无效的评论状态',
   not_found: '内容不存在或已被删除',
   comment_must_be_deleted_first: '请先删除评论，再执行彻底删除',
+  comment_body_removed: '作者已删除这条评论的内容，无法恢复显示',
   cannot_ban_admin: '不能封禁管理员',
   user_not_banned: '该用户未被封禁',
-  github_oauth_not_configured: '登录服务暂未配置'
+  rate_limited: '操作太频繁了，请稍后再试'
+}
+
+/** 登录没有完成时，服务端跳回原页面并带上 ?login= 参数 */
+export const loginProblems = {
+  failed: 'GitHub 登录没有完成，请重试',
+  unavailable: '登录服务暂未开放，请稍后再试'
 }
 
 export class ApiError extends Error {
@@ -29,7 +38,7 @@ export class ApiError extends Error {
 export function errorMessage(error, fallback = '操作失败，请稍后重试') {
   if (!(error instanceof ApiError)) return '网络异常，请检查连接后重试'
   if (messages[error.code]) return messages[error.code]
-  if (error.status === 429) return '操作太频繁了，请稍后再试'
+  if (error.status === 429) return messages.rate_limited
   if (error.status === 401) return messages.authentication_required
   if (error.status >= 500) return '服务暂时不可用，请稍后重试'
   return fallback
@@ -55,13 +64,9 @@ export async function apiRequest(path, { method = 'GET', body } = {}) {
       data = null
     }
   }
-  if (!response.ok) {
-    // 业务错误码放在 error 字段；兼容旧版服务端把错误码放在 message 字段的情况
-    const code = [data?.error, data?.message].find(value => messages[value]) || data?.error
-    throw new ApiError(response.status, code)
-  }
+  if (!response.ok) throw new ApiError(response.status, data?.error)
   return data
 }
 
-/** GitHub 登录地址；登录完成后回到 returnTo 指向的页面。 */
+/** GitHub 登录地址；登录完成后回到 returnTo（站内路径，不含部署子路径）指向的页面。 */
 export const loginUrl = (returnTo = '/') => `${apiBase}/auth/github?redirect=${encodeURIComponent(returnTo)}`

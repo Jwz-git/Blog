@@ -206,7 +206,11 @@ const flash = text => {
 }
 
 /* ---------- 预览 ---------- */
-const rendered = useMarkdown(() => form.body, { resolveImage })
+const rendered = useMarkdown(() => form.body, {
+  resolveImage,
+  // 本地图片读取完成或改名后，预览里的图片地址需要更新
+  refreshOn: () => imageFiles.value.map(item => `${item.name}:${item.url}`).join('|')
+})
 const previewTags = computed(() => parseTags(tagsText.value))
 const stats = computed(() => {
   const words = countWords(plainText(form.body))

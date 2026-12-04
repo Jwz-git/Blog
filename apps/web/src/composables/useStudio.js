@@ -1,6 +1,7 @@
 /**
- * 写作台的状态与操作：当前编辑的文章、保存/发布/垃圾箱，以及本次编辑中添加的图片。
- * 文章记录保存在浏览器本地（见 useManagedArticles），图片只在内存中暂存，导出文章包时一并打包。
+ * 写作台的状态与操作：当前编辑的文章、保存/发布/垃圾箱，以及文章里添加的图片。
+ * 文章记录保存在 localStorage（见 useManagedArticles），图片保存在 IndexedDB（见 utils/imageStore），
+ * 刷新页面后都还在；导出文章包时图片会一起打包。
  */
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import {
@@ -12,6 +13,7 @@ import {
   sameContent
 } from './useManagedArticles.js'
 import { localDate, slugify, SLUG_PATTERN } from '../utils/articleFile.js'
+import { deleteImage, deleteImagesOf, loadImages, pruneImages, saveImage } from '../utils/imageStore.js'
 
 export const emptyContent = () => ({
   title: '',
@@ -216,6 +218,7 @@ export function useStudio() {
     if (isStaticRecord(record)) Object.assign(record, { status: 'removed', modified: true })
     else records.value = records.value.filter(item => item.id !== record.id)
     persist()
+    dropImages(record.id)
   }
 
   function emptyTrash() {
@@ -232,11 +235,54 @@ export function useStudio() {
     persist()
   }
 
-  /* ---------- 图片（按文章分别暂存在内存中） ---------- */
+  /* ---------- 图片（按文章分别保存在浏览器本地） ---------- */
   const imageStore = reactive({})
-  const ensureImages = id => (imageStore[id] ||= { body: [], cover: null })
   const images = computed(() => imageStore[currentId.value] || { body: [], cover: null })
   const imageFiles = computed(() => [...images.value.body, ...(images.value.cover ? [images.value.cover] : [])])
+
+  const newImageId = () =>
+    globalThis.crypto?.randomUUID?.() || `image-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+  const imageItem = (file, name, kind, id = newImageId(), addedAt = Date.now()) => ({
+    id,
+    kind,
+    name,
+    file,
+    addedAt,
+    url: URL.createObjectURL(file)
+  })
+  const storeImage = (recordId, item) =>
+    saveImage({ id: item.id, recordId, kind: item.kind, name: item.name, blob: item.file, addedAt: item.addedAt })
+  const revokeBucket = bucket => {
+    bucket.body.forEach(item => URL.revokeObjectURL(item.url))
+    if (bucket.cover) URL.revokeObjectURL(bucket.cover.url)
+  }
+
+  /** 第一次打开某篇文章时读取它保存过的图片；读取期间新添加的图片排在后面。 */
+  function ensureImages(id) {
+    if (imageStore[id]) return
+    imageStore[id] = { body: [], cover: null }
+    loadImages(id).then(entries => {
+      const bucket = imageStore[id]
+      if (!bucket) return
+      entries.sort((a, b) => a.addedAt - b.addedAt)
+      const known = new Set(bucket.body.map(item => item.id))
+      const stored = entries
+        .filter(entry => entry.kind === 'body' && !known.has(entry.id))
+        .map(entry => imageItem(entry.blob, entry.name, 'body', entry.id, entry.addedAt))
+      bucket.body = [...stored, ...bucket.body]
+      // 每篇文章只保留最新的一张封面
+      const covers = entries.filter(entry => entry.kind === 'cover')
+      const latest = covers.at(-1)
+      if (!bucket.cover && latest) bucket.cover = imageItem(latest.blob, latest.name, 'cover', latest.id, latest.addedAt)
+      for (const entry of covers) if (entry.id !== bucket.cover?.id) deleteImage(entry.id)
+    })
+  }
+
+  function dropImages(id) {
+    if (imageStore[id]) revokeBucket(imageStore[id])
+    delete imageStore[id]
+    deleteImagesOf(id)
+  }
 
   const nameTaken = (name, except) => imageFiles.value.some(item => item !== except && item.name === name)
   function uniqueName(name, except) {
@@ -248,7 +294,6 @@ export function useStudio() {
     return `${stem}-${index}${extension}`
   }
 
-  const imageItem = (file, name) => ({ name, file, url: URL.createObjectURL(file) })
   const replaceReferences = (from, to) => {
     const pattern = new RegExp(`/image/${escapeRegExp(from)}(?=[)\\s"'])`, 'g')
     form.body = form.body.replace(pattern, `/image/${to}`)
@@ -262,8 +307,9 @@ export function useStudio() {
       const base = /^image\.\w+$/i.test(file.name)
         ? `paste-${Date.now()}${file.name.slice(file.name.lastIndexOf('.'))}`
         : normalizeImageName(file.name)
-      const item = imageItem(file, uniqueName(base))
+      const item = imageItem(file, uniqueName(base), 'body')
       images.value.body.push(item)
+      storeImage(currentId.value, item)
       added.push(item)
     }
     return added
@@ -276,6 +322,7 @@ export function useStudio() {
     replaceReferences(item.name, name)
     if (form.cover === `/image/${item.name}`) form.cover = `/image/${name}`
     item.name = name
+    storeImage(currentId.value, item)
     return ''
   }
 
@@ -283,13 +330,23 @@ export function useStudio() {
     const pattern = new RegExp(`\\n?!\\[[^\\]]*\\]\\(/image/${escapeRegExp(item.name)}\\)\\n?`, 'g')
     form.body = form.body.replace(pattern, '\n').replace(/\n{3,}/g, '\n\n')
     URL.revokeObjectURL(item.url)
-    images.value.body = images.value.body.filter(image => image !== item)
+    images.value.body = images.value.body.filter(image => image.id !== item.id)
+    deleteImage(item.id)
+  }
+
+  function discardCover() {
+    const cover = images.value.cover
+    if (!cover) return
+    URL.revokeObjectURL(cover.url)
+    deleteImage(cover.id)
+    images.value.cover = null
   }
 
   function setCover(file) {
     if (!file?.type?.startsWith('image/')) return
-    if (images.value.cover) URL.revokeObjectURL(images.value.cover.url)
-    images.value.cover = imageItem(file, uniqueName(normalizeImageName(file.name)))
+    discardCover()
+    images.value.cover = imageItem(file, uniqueName(normalizeImageName(file.name)), 'cover')
+    storeImage(currentId.value, images.value.cover)
     form.cover = `/image/${images.value.cover.name}`
   }
 
@@ -298,14 +355,16 @@ export function useStudio() {
     const name = normalizeImageName(value, previous)
     if (!name || name === previous) return ''
     if (nameTaken(name, images.value.cover)) return '已经有同名的图片了'
-    if (images.value.cover) images.value.cover.name = name
+    if (images.value.cover) {
+      images.value.cover.name = name
+      storeImage(currentId.value, images.value.cover)
+    }
     form.cover = `/image/${name}`
     return ''
   }
 
   function clearCover() {
-    if (images.value.cover) URL.revokeObjectURL(images.value.cover.url)
-    images.value.cover = null
+    discardCover()
     form.cover = ''
   }
 
@@ -342,12 +401,11 @@ export function useStudio() {
   onUnmounted(() => {
     clearTimeout(autosaveTimer)
     window.removeEventListener('beforeunload', beforeUnload)
-    for (const bucket of Object.values(imageStore)) {
-      bucket.body.forEach(item => URL.revokeObjectURL(item.url))
-      if (bucket.cover) URL.revokeObjectURL(bucket.cover.url)
-    }
+    Object.values(imageStore).forEach(revokeBucket)
   })
 
+  // 清理已经不存在的文章留下的图片
+  pruneImages(new Set(records.value.filter(record => record.status !== 'removed').map(record => record.id)))
   // 打开最近的草稿；没有草稿时打开最新发表的文章
   load(visible.value.find(record => record.status === 'draft') || visible.value[0] || createManagedArticle(emptyContent()))
 

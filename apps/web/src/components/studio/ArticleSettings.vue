@@ -79,7 +79,7 @@
         添加图片
       </label>
       <ul v-if="images.length" class="image-list">
-        <li v-for="image in images" :key="image.url" class="image-item">
+        <li v-for="image in images" :key="image.id" class="image-item">
           <button class="image-insert" type="button" :title="`插入 ${image.name}`" @click="emit('insert-image', image)">
             <img :src="image.url" :alt="image.name" />
           </button>
@@ -100,7 +100,7 @@
           </div>
         </li>
       </ul>
-      <p class="image-note">图片只在本次编辑中暂存，导出文章包时会一起打包到 apps/web/public/image。</p>
+      <p class="image-note">图片保存在当前浏览器里，刷新后仍在；导出文章包时会一起打包到 apps/web/public/image。</p>
     </section>
   </aside>
 </template>

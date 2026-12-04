@@ -274,3 +274,39 @@ test('writing studio survives every article being moved to the trash', async ({ 
   await expect(page.getByLabel('标题', { exact: true })).toHaveValue('')
   await expect(page.locator('.draft-item.published')).toHaveCount(0)
 })
+
+test('writing studio keeps added images after a reload', async ({ page }) => {
+  await page.route('**/api/v1/me', route => route.fulfill({ json: admin }))
+  await page.goto('/write')
+  await page.getByRole('button', { name: '新建', exact: true }).click()
+  await page.getByLabel('标题', { exact: true }).fill('图片保存测试')
+  await page.locator('.image-picker input').setInputFiles('apps/web/public/image/4.png')
+  await page.locator('.image-insert').click()
+  await page.locator('.cover-drop input').setInputFiles('apps/web/public/image/5.png')
+  await page.keyboard.press('Control+s')
+  await expect(page.getByText('已保存', { exact: true })).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByLabel('标题', { exact: true })).toHaveValue('图片保存测试')
+  await expect(page.locator('.image-item')).toHaveCount(1)
+  await expect(page.locator('.image-item')).toContainText('4.png')
+  await expect(page.locator('.cover-file')).toContainText('5.png')
+  await expect(page.locator('.preview-article img')).toHaveAttribute('src', /^blob:/)
+
+  // 删除的图片刷新后不会再出现
+  await page.getByRole('button', { name: '删除图片：4.png' }).click()
+  await page.keyboard.press('Control+s')
+  await page.reload()
+  await expect(page.getByLabel('标题', { exact: true })).toHaveValue('图片保存测试')
+  await expect(page.locator('.cover-file')).toContainText('5.png')
+  await expect(page.locator('.image-item')).toHaveCount(0)
+})
+
+test('a GitHub login that did not finish shows a hint and cleans up the address', async ({ page }) => {
+  await page.route('**/api/v1/me', route => route.fulfill({ json: null }))
+  await page.goto('/articles?login=failed')
+  await expect(page.getByRole('alert')).toHaveText('GitHub 登录没有完成，请重试')
+  await expect(page).toHaveURL('/articles')
+  await page.getByRole('button', { name: '关闭提示' }).click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
