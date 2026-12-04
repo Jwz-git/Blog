@@ -92,7 +92,6 @@
   /* 动效 */
   --ease-out: cubic-bezier(0.2, 0.75, 0.25, 1);
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --transition-fast: 0.18s ease;
   --transition-normal: 0.35s var(--ease-out);
   --transition-lift: 0.45s var(--ease-out-expo);
@@ -101,7 +100,6 @@
   --shadow-sm: 0 8px 24px rgb(0 0 0 / 18%);
   --shadow-md: 0 18px 50px rgb(0 0 0 / 30%);
   --shadow-lg: 0 32px 80px rgb(0 0 0 / 44%);
-  --shadow-glow: 0 18px 50px -18px rgb(223 176 98 / 28%);
 }
 
 :root[data-theme='light'] {
@@ -152,5 +150,4 @@
   --shadow-sm: 0 8px 24px rgb(63 51 34 / 8%);
   --shadow-md: 0 18px 46px rgb(63 51 34 / 12%);
   --shadow-lg: 0 28px 70px rgb(63 51 34 / 16%);
-  --shadow-glow: 0 18px 46px -18px rgb(135 91 27 / 26%);
 }

@@ -66,7 +66,6 @@
             v-for="(article, index) in recent"
             :key="article.slug"
             v-reveal
-            v-spotlight
             :to="`/articles/${article.slug}`"
             class="recent-card"
             :class="{ 'is-featured': index === 0 }"
@@ -256,16 +255,13 @@ const lastUpdated = computed(() =>
   background: var(--text-primary);
   border-radius: var(--radius-pill);
   transition:
-    transform 0.28s var(--ease-out),
-    background-color 0.28s ease,
-    box-shadow 0.28s ease;
+    color 0.28s ease,
+    background-color 0.28s ease;
 }
 
 .hero__primary:hover {
   color: var(--accent-contrast);
   background: var(--accent-hover);
-  box-shadow: var(--shadow-md), var(--shadow-glow);
-  transform: translateY(-2px);
 }
 
 .hero__primary svg {
@@ -306,7 +302,7 @@ const lastUpdated = computed(() =>
   animation: orbit-in 1.4s var(--ease-out-expo) 0.18s both;
 }
 
-/* 头像背后缓慢呼吸的光晕 */
+/* 头像背后的一圈柔光 */
 .hero__object::before {
   position: absolute;
   inset: -22%;
@@ -319,7 +315,6 @@ const lastUpdated = computed(() =>
     transparent 66%
   );
   border-radius: 50%;
-  animation: breathe 7s ease-in-out infinite alternate;
 }
 
 .orbit {
@@ -337,10 +332,6 @@ const lastUpdated = computed(() =>
   border-radius: 50%;
 }
 
-.orbit--outer {
-  animation: orbit 18s linear infinite;
-}
-
 .orbit--outer::before {
   top: 28px;
   right: 52px;
@@ -352,7 +343,6 @@ const lastUpdated = computed(() =>
   inset: 34px;
   border-style: dashed;
   opacity: 0.55;
-  animation: orbit 26s linear infinite reverse;
 }
 
 .orbit--inner::before {
@@ -433,11 +423,9 @@ const lastUpdated = computed(() =>
 .hero__stats-updated i {
   width: 6px;
   height: 6px;
-  color: var(--success);
   background: var(--success);
   border-radius: 50%;
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 15%, transparent);
-  animation: pulse-dot 2.4s ease-in-out infinite;
 }
 
 /* ---------- Sections ---------- */
@@ -494,17 +482,12 @@ const lastUpdated = computed(() =>
   background: var(--surface-glass-soft);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  transition:
-    border-color var(--transition-normal),
-    box-shadow var(--transition-lift),
-    transform var(--transition-lift);
+  transition: border-color var(--transition-normal);
 }
 
 .recent-card:hover {
   color: inherit;
   border-color: var(--accent-border);
-  box-shadow: var(--shadow-md), var(--shadow-glow);
-  transform: translateY(-4px);
 }
 
 .recent-card.is-featured {
@@ -613,7 +596,6 @@ const lastUpdated = computed(() =>
   height: 6px;
   background: var(--accent);
   border-radius: 50%;
-  animation: pulse-dot 2.4s ease-in-out infinite;
 }
 
 .recent-card__meta {
@@ -684,17 +666,11 @@ const lastUpdated = computed(() =>
   min-height: 36px;
   padding: 6px 16px;
   font-size: 0.86rem;
-  transition:
-    color var(--transition-fast),
-    background-color var(--transition-fast),
-    border-color var(--transition-fast),
-    transform 0.3s var(--ease-out-expo);
 }
 
 .topic-list .chip:hover {
   color: var(--accent);
   border-color: var(--accent-border);
-  transform: translateY(-2px);
 }
 
 .topic-list .chip.is-hot {
@@ -730,12 +706,6 @@ const lastUpdated = computed(() =>
   line-height: 1.9;
 }
 
-@keyframes orbit {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 @keyframes draw-line {
   from {
     transform: scaleX(0);
@@ -759,30 +729,7 @@ const lastUpdated = computed(() =>
 @keyframes orbit-in {
   from {
     opacity: 0;
-    transform: scale(0.86) rotate(-12deg);
-  }
-}
-
-@keyframes breathe {
-  from {
-    opacity: 0.55;
     transform: scale(0.94);
-  }
-
-  to {
-    opacity: 1;
-    transform: scale(1.06);
-  }
-}
-
-@keyframes pulse-dot {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, currentcolor 0%, transparent);
-  }
-
-  50% {
-    box-shadow: 0 0 0 5px color-mix(in srgb, currentcolor 20%, transparent);
   }
 }
 

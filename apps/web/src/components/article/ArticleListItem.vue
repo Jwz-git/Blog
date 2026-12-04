@@ -161,16 +161,11 @@ defineProps({
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  transition:
-    transform 0.5s var(--ease-out-expo),
-    box-shadow 0.5s var(--ease-out-expo),
-    border-color var(--transition-normal);
+  transition: border-color var(--transition-normal);
 }
 
 .article-card:hover .article-card-media {
   border-color: var(--accent-border);
-  box-shadow: var(--shadow-md);
-  transform: translateY(-3px);
 }
 
 .article-card-media img {

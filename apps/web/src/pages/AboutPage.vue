@@ -22,7 +22,6 @@
           <RouterLink
             v-for="category in categories"
             :key="category.type"
-            v-spotlight
             :to="{ path: '/articles', query: { type: category.type } }"
             class="about-card"
           >
@@ -124,7 +123,7 @@ const timeline = [
   border-radius: var(--radius-lg);
 }
 
-/* 头像外圈一道缓慢转动的金色渐变环 */
+/* 头像外圈一道金色渐变环 */
 .about-intro__avatar {
   position: relative;
   display: block;
@@ -140,7 +139,6 @@ const timeline = [
   content: '';
   background: conic-gradient(from 0deg, var(--accent), transparent 30%, var(--accent-cool) 55%, transparent 80%, var(--accent));
   border-radius: 50%;
-  animation: ring-spin 12s linear infinite;
 }
 
 .about-intro__avatar img {
@@ -151,12 +149,6 @@ const timeline = [
   background: var(--bg-surface);
   border: 3px solid var(--bg-surface);
   border-radius: 50%;
-}
-
-@keyframes ring-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 .about-intro__text p {
@@ -194,17 +186,12 @@ const timeline = [
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  transition:
-    border-color var(--transition-fast),
-    box-shadow var(--transition-lift),
-    transform var(--transition-lift);
+  transition: border-color var(--transition-fast);
 }
 
 .about-card:hover {
   color: inherit;
   border-color: var(--accent-border);
-  box-shadow: var(--shadow-sm);
-  transform: translateY(-3px);
 }
 
 .about-card__count {
@@ -240,14 +227,11 @@ const timeline = [
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  transition:
-    border-color var(--transition-fast),
-    transform var(--transition-lift);
+  transition: border-color var(--transition-fast);
 }
 
 .stack-list li:hover {
   border-color: var(--border-primary);
-  transform: translateY(-2px);
 }
 
 .stack-list__mark {
@@ -307,17 +291,9 @@ const timeline = [
   border-radius: 50%;
 }
 
-/* 最近的一站：实心圆点，外圈缓慢闪烁 */
+/* 最近的一站用实心圆点 */
 .timeline li:last-child::before {
-  color: var(--accent);
   background: var(--accent);
-  animation: timeline-pulse 2.4s ease-in-out infinite;
-}
-
-@keyframes timeline-pulse {
-  50% {
-    box-shadow: 0 0 0 6px color-mix(in srgb, currentcolor 18%, transparent);
-  }
 }
 
 .timeline__date {

@@ -58,14 +58,13 @@ const recent = computed(() => publishedArticles.value.slice(0, 3))
   margin: 14px 0 18px;
 }
 
-/* 数字背后的一圈轨道和一颗绕行的小星 */
+/* 数字背后的一圈轨道和一颗小星 */
 .not-found__orbit {
   position: absolute;
   width: var(--orbit-size);
   aspect-ratio: 1;
   border: 1px dashed var(--border-primary);
   border-radius: 50%;
-  animation: not-found-orbit 16s linear infinite;
 }
 
 .not-found__orbit::before {
@@ -86,19 +85,6 @@ const recent = computed(() => publishedArticles.value.slice(0, 3))
   font-weight: 900;
   line-height: 1.05;
   letter-spacing: -0.06em;
-  animation: not-found-float 5s ease-in-out infinite;
-}
-
-@keyframes not-found-orbit {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes not-found-float {
-  50% {
-    transform: translateY(-8px);
-  }
 }
 
 .not-found__title {

@@ -172,52 +172,18 @@ button.action.is-active:hover:not(:disabled) {
 }
 
 .action__heart {
-  position: relative;
   display: grid;
   place-items: center;
 }
 
-/* 点亮：心形弹跳，外圈扩散一道光环 */
+/* 点亮时心形轻轻放大一下 */
 .is-popping .action__heart svg {
-  animation: heart-pop 0.6s var(--ease-spring);
-}
-
-.is-popping .action__heart::after {
-  position: absolute;
-  inset: -6px;
-  content: '';
-  border: 2px solid currentcolor;
-  border-radius: 50%;
-  animation: heart-ring 0.6s ease-out forwards;
+  animation: heart-pop 0.4s var(--ease-out);
 }
 
 @keyframes heart-pop {
-  0% {
-    transform: scale(1);
-  }
-
-  35% {
-    transform: scale(1.4);
-  }
-
-  65% {
-    transform: scale(0.9);
-  }
-
-  100% {
-    transform: scale(1);
-  }
-}
-
-@keyframes heart-ring {
-  from {
-    opacity: 0.7;
-    transform: scale(0.3);
-  }
-
-  to {
-    opacity: 0;
-    transform: scale(1.5);
+  40% {
+    transform: scale(1.2);
   }
 }
 

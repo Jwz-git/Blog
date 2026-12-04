@@ -432,39 +432,6 @@ a.tag:hover {
   }
 }
 
-/* ==================== Spotlight ==================== */
-
-/* v-spotlight：悬停时跟随鼠标的柔光，画在卡片背景之上、内容之下 */
-[data-spotlight] {
-  isolation: isolate;
-}
-
-[data-spotlight]::before {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  content: '';
-  background: radial-gradient(
-    380px circle at var(--spot-x, 50%) var(--spot-y, 0%),
-    color-mix(in srgb, var(--accent) 12%, transparent),
-    transparent 70%
-  );
-  border-radius: inherit;
-  opacity: 0;
-  transition: opacity 0.45s ease;
-}
-
-[data-spotlight]:hover::before {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  [data-spotlight]::before {
-    display: none;
-  }
-}
-
 /* ==================== Theme Switch ==================== */
 
 /* 切换主题时用 View Transitions 从按钮位置展开一个圆形，期间暂停其他过渡，保证截图是最终颜色 */
