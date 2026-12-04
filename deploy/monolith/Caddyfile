@@ -1,26 +1,32 @@
+# 容器健康检查用
 http://127.0.0.1 {
   respond /healthz "ok" 200
 }
 
-blog.jwzlab.com {
+# 站点域名，Caddy 会自动申请 HTTPS 证书；本地试运行可设 SITE_ADDRESS=:80
+{$SITE_ADDRESS:blog.jwzlab.com} {
   encode zstd gzip
 
   handle /api/* {
     reverse_proxy 127.0.0.1:3000
   }
 
-  @html path / /index.html
-  header @html Cache-Control "public, max-age=60, s-maxage=60, stale-while-revalidate=300"
-
+  # 带哈希的构建产物可以永久缓存
   handle /assets/* {
-    root * /usr/share/nginx/html
+    root * /srv/blog
     header Cache-Control "public, max-age=31536000, immutable"
     file_server
   }
 
+  # 其他地址交给前端路由：没有对应文件时回退到 index.html。
+  # 页面本身只短暂缓存，免得发布新版本后，浏览器还拿着引用旧资源的 index.html
+  @html path / /index.html
   handle {
-    root * /usr/share/nginx/html
-    try_files {path} {path}/ /index.html
-    file_server
+    root * /srv/blog
+    route {
+      try_files {path} {path}/ /index.html
+      header @html Cache-Control "public, max-age=60, s-maxage=60, stale-while-revalidate=300"
+      file_server
+    }
   }
 }

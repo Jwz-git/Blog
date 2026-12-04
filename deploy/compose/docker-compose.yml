@@ -1,3 +1,5 @@
+# 单容器部署：PostgreSQL + API + Caddy（自动申请 HTTPS 证书）。
+# 在仓库根目录执行：docker compose --env-file .env -f deploy/compose/docker-compose.yml up -d --build
 services:
   jwz-blog:
     container_name: jwz-blog
@@ -8,10 +10,8 @@ services:
         SITE_URL: "${SITE_URL:-https://blog.jwzlab.com}"
         VITE_SITE_URL: "${VITE_SITE_URL:-https://blog.jwzlab.com}"
     restart: unless-stopped
+    # 运行时配置（数据库密码、GitHub OAuth、公开地址等）全部来自仓库根目录的 .env
     env_file: ../../.env
-    environment:
-      DATABASE_URL: "postgres://blog:${POSTGRES_PASSWORD}@127.0.0.1:5432/blog"
-      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
     ports: ["80:80", "443:443"]
     volumes:
       - "postgres_data:/var/lib/postgresql/data"

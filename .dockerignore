@@ -1,0 +1,14 @@
+# 构建镜像时用不到的文件：依赖和构建产物会在镜像里重新生成，.env 里有密钥
+**/node_modules
+**/dist
+.git
+.github
+.env
+.env.*
+!.env.example
+test-results
+playwright-report
+blob-report
+coverage
+backups
+*.log
