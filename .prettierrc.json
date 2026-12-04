@@ -1,1 +1,7 @@
-{"semi":false,"singleQuote":true,"printWidth":110}
+{
+  "semi": false,
+  "singleQuote": true,
+  "printWidth": 110,
+  "arrowParens": "avoid",
+  "trailingComma": "none"
+}

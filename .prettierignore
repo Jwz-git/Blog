@@ -1,0 +1,6 @@
+# 文章正文保持作者原样，不做格式化
+content/articles
+# 生成文件、静态资源与依赖锁
+apps/web/src/generated
+apps/web/public
+package-lock.json

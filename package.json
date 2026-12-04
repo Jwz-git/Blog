@@ -3,7 +3,10 @@
   "private": true,
   "version": "2.0.0",
   "type": "module",
-  "workspaces": ["apps/*", "packages/*"],
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "content:build": "tsx packages/content/src/build.ts",
     "content:check": "tsx packages/content/src/build.ts --check",
@@ -13,7 +16,7 @@
     "build:vps": "cross-env VITE_BASE_PATH=/ VITE_SERVER_FEATURES=true npm run build",
     "dev:api": "npm run dev -w @jwz/api",
     "test": "vitest run",
-    "typecheck": "npm run build -w @jwz/api && npm run content:check",
+    "typecheck": "tsc -p apps/api/tsconfig.json --noEmit && tsc -p packages/content/tsconfig.json && npm run content:check",
     "lint": "eslint .",
     "format:check": "prettier --check ."
   },
