@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { resolve } from 'node:path'
-import { loadArticles, parseArticle } from '../packages/content/src/articles.ts'
+import { checkInternalLinks, loadArticles, parseArticle } from '../packages/content/src/articles.ts'
 import { renderRss, renderSitemap } from '../packages/content/src/feeds.ts'
 import { articleFileName, toMarkdownFile } from '../packages/content/src/serialize.ts'
 import { excerpt, plainText } from '../packages/content/src/text.ts'
@@ -49,6 +49,24 @@ describe('content articles', () => {
     expect(article.updated).toBe('2026-01-02')
     expect(excerpt('一二三四五', 3)).toBe('一二三…')
     expect(plainText('**加粗** [链接](https://x.test) `code` &emsp;文字')).toBe('加粗 链接 文字')
+  })
+})
+
+describe('internal links', () => {
+  const slugs = new Set(['cmake-notes'])
+  const check = markdown => () => checkInternalLinks({ markdown, source: 'test.md' }, slugs)
+
+  it('accepts links to published articles, external sites and assets', () => {
+    expect(
+      check('[笔记](/articles/cmake-notes#小节) [外链](https://example.com) [列表](/articles?tag=笔记) ![图](/image/1.png)')
+    ).not.toThrow()
+    expect(check('```md\n[示例](/articles/missing)\n```\n`[行内](/#/articles/1)`')).not.toThrow()
+  })
+
+  it('rejects missing articles, legacy hash links and hard-coded base paths', () => {
+    expect(check('[旧文](/articles/missing)')).toThrow('test.md: 链接指向不存在或未发布的文章: /articles/missing')
+    expect(check('[旧文](/Blog/#/articles/6)')).toThrow('旧版地址')
+    expect(check('[旧文](/Blog/articles/cmake-notes)')).toThrow('/Blog 前缀')
   })
 })
 

@@ -128,7 +128,29 @@ export function parseArticle(
   }
 }
 
-/** 读取目录下的全部文章：校验 slug 唯一，按发布日期从新到旧排序；production 时排除草稿。 */
+/**
+ * 检查正文里的站内链接：/articles/<slug> 必须指向会被发布的文章；
+ * 旧版哈希路由的 #/ 地址和写死的 /Blog/ 前缀在新站点上都会失效。代码块里的内容不检查。
+ */
+export function checkInternalLinks(article: Pick<Article, 'markdown' | 'source'>, slugs: ReadonlySet<string>) {
+  const prose = article.markdown.replace(/(```|~~~)[\s\S]*?\1/g, '').replace(/`[^`\n]*`/g, '')
+  for (const match of prose.matchAll(/(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+[^)]*)?\)/g)) {
+    const href = match[1]
+    if (!href.startsWith('/') || href.startsWith('//')) continue
+    if (href.includes('#/')) {
+      throw new ContentError(article.source, `链接使用了旧版地址: ${href}，请改成 /articles/<slug>`)
+    }
+    if (/^\/Blog(?:[/?#]|$)/.test(href)) {
+      throw new ContentError(article.source, `站内链接不要带 /Blog 前缀，构建时会自动加上: ${href}`)
+    }
+    const slug = /^\/articles\/([^/?#]+)/.exec(href)?.[1]
+    if (slug && !slugs.has(decodeURIComponent(slug))) {
+      throw new ContentError(article.source, `链接指向不存在或未发布的文章: ${href}`)
+    }
+  }
+}
+
+/** 读取目录下的全部文章：校验 slug 唯一和站内链接，按发布日期从新到旧排序；production 时排除草稿。 */
 export async function loadArticles({
   contentDir,
   publicDir,
@@ -151,6 +173,9 @@ export async function loadArticles({
     if (production && article.draft) continue
     articles.push(article)
   }
+
+  const published = new Set(articles.map(article => article.slug))
+  for (const article of articles) checkInternalLinks(article, published)
 
   return articles.sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug))
 }
