@@ -6,6 +6,21 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      # API 集成测试使用的数据库（tests/api.db.test.js）
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: blog_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/blog_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
