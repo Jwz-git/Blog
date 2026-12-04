@@ -4,7 +4,10 @@
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero__copy">
           <p class="eyebrow hero__eyebrow"><span aria-hidden="true"></span>PERSONAL FIELD NOTES · SINCE {{ site.since }}</p>
-          <h1 id="hero-title" class="hero__title">在代码与生活的<br /><em>缝隙里写字。</em></h1>
+          <h1 id="hero-title" class="hero__title">
+            <span class="hero__line"><span>在代码与生活的</span></span>
+            <span class="hero__line"><em class="text-gradient">缝隙里写字。</em></span>
+          </h1>
           <p class="hero__subtitle">
             你好，我是 Jwz。这里收集学习途中留下的技术笔记，也保存那些不太好归类的想法。
           </p>
@@ -47,7 +50,7 @@
       </section>
 
       <section class="home-section" aria-labelledby="recent-title">
-        <header class="section-header">
+        <header v-reveal class="section-header">
           <div>
             <p class="eyebrow">01 / RECENT</p>
             <h2 id="recent-title" class="section-title">最近文章</h2>
@@ -62,6 +65,8 @@
           <RouterLink
             v-for="(article, index) in recent"
             :key="article.slug"
+            v-reveal
+            v-spotlight
             :to="`/articles/${article.slug}`"
             class="recent-card"
             :class="{ 'is-featured': index === 0 }"
@@ -80,6 +85,7 @@
               <span class="recent-card__type">{{ article.type }}</span>
             </div>
             <div class="recent-card__body">
+              <p v-if="index === 0" class="recent-card__kicker"><i aria-hidden="true"></i>最新发布</p>
               <p class="recent-card__meta">
                 <time :datetime="article.date">{{ formatDate(article.date) }}</time>
                 <span>{{ readingInfo(article) }}</span>
@@ -95,22 +101,26 @@
       </section>
 
       <section v-if="topics.length" class="home-section home-topics" aria-labelledby="topics-title">
-        <header class="section-header">
+        <header v-reveal class="section-header">
           <div>
             <p class="eyebrow">02 / TOPICS</p>
             <h2 id="topics-title" class="section-title">常写的话题</h2>
           </div>
         </header>
-        <ul class="topic-list">
+        <ul v-reveal class="topic-list">
           <li v-for="topic in topics" :key="topic.value">
-            <RouterLink :to="{ path: '/articles', query: { tag: topic.value } }" class="chip">
+            <RouterLink
+              :to="{ path: '/articles', query: { tag: topic.value } }"
+              class="chip"
+              :class="{ 'is-hot': topic.count >= hotTopicCount }"
+            >
               # {{ topic.value }}<span class="chip__count">{{ topic.count }}</span>
             </RouterLink>
           </li>
         </ul>
       </section>
 
-      <section class="closing" aria-labelledby="closing-title">
+      <section v-reveal class="closing" aria-labelledby="closing-title">
         <div>
           <p class="eyebrow">03 / ELSEWHERE</p>
           <h2 id="closing-title" class="closing__title">偶尔输出，<br />长期生长。</h2>
@@ -141,6 +151,9 @@ const topics = computed(() => {
     .map(([value, count]) => ({ value, count }))
     .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value, 'zh-CN'))
 })
+
+// 出现次数最多的几个话题用强调色标出来
+const hotTopicCount = computed(() => Math.max(2, topics.value[2]?.count ?? 2))
 
 const lastUpdated = computed(() =>
   articles.value.reduce((latest, article) => {
@@ -182,6 +195,8 @@ const lastUpdated = computed(() =>
   width: 36px;
   height: 1px;
   background: var(--accent);
+  transform-origin: left center;
+  animation: draw-line 1s var(--ease-out-expo) 0.05s both;
 }
 
 .hero__title {
@@ -193,10 +208,26 @@ const lastUpdated = computed(() =>
   letter-spacing: -0.055em;
 }
 
+/* 每一行单独裁切，文字从行底升起 */
+.hero__line {
+  display: block;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+  overflow: hidden;
+}
+
+.hero__line > * {
+  display: inline-block;
+  animation: line-up 1.1s var(--ease-out-expo) 0.12s both;
+}
+
+.hero__line + .hero__line > * {
+  animation-delay: 0.22s;
+}
+
 .hero__title em {
   font-style: normal;
   font-weight: 400;
-  color: var(--accent);
 }
 
 .hero__subtitle {
@@ -204,6 +235,7 @@ const lastUpdated = computed(() =>
   margin-bottom: 36px;
   font-size: 1rem;
   line-height: 1.95;
+  animation: rise 1s var(--ease-out-expo) 0.42s both;
 }
 
 .hero__actions {
@@ -211,6 +243,7 @@ const lastUpdated = computed(() =>
   flex-wrap: wrap;
   gap: 16px 26px;
   align-items: center;
+  animation: rise 1s var(--ease-out-expo) 0.52s both;
 }
 
 .hero__primary {
@@ -231,7 +264,7 @@ const lastUpdated = computed(() =>
 .hero__primary:hover {
   color: var(--accent-contrast);
   background: var(--accent-hover);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-md), var(--shadow-glow);
   transform: translateY(-2px);
 }
 
@@ -255,12 +288,38 @@ const lastUpdated = computed(() =>
   color: var(--accent);
 }
 
+.hero__secondary svg {
+  transition: transform 0.28s var(--ease-out);
+}
+
+.hero__secondary:hover svg {
+  transform: translateX(3px);
+}
+
 /* 头像与环绕轨道 */
 .hero__object {
   position: relative;
+  isolation: isolate;
   justify-self: end;
   width: 310px;
   height: 310px;
+  animation: orbit-in 1.4s var(--ease-out-expo) 0.18s both;
+}
+
+/* 头像背后缓慢呼吸的光晕 */
+.hero__object::before {
+  position: absolute;
+  inset: -22%;
+  z-index: -1;
+  content: '';
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--accent) 16%, transparent) 0%,
+    color-mix(in srgb, var(--accent-cool) 7%, transparent) 38%,
+    transparent 66%
+  );
+  border-radius: 50%;
+  animation: breathe 7s ease-in-out infinite alternate;
 }
 
 .orbit {
@@ -343,6 +402,7 @@ const lastUpdated = computed(() =>
   display: flex;
   gap: 40px;
   align-items: baseline;
+  animation: rise 1s var(--ease-out-expo) 0.62s both;
 }
 
 .hero__stats div {
@@ -373,9 +433,11 @@ const lastUpdated = computed(() =>
 .hero__stats-updated i {
   width: 6px;
   height: 6px;
+  color: var(--success);
   background: var(--success);
   border-radius: 50%;
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 15%, transparent);
+  animation: pulse-dot 2.4s ease-in-out infinite;
 }
 
 /* ---------- Sections ---------- */
@@ -408,16 +470,22 @@ const lastUpdated = computed(() =>
 
 .section-link svg {
   color: var(--accent);
+  transition: transform 0.28s var(--ease-out);
 }
 
-/* 最近文章卡片 */
+.section-link:hover svg {
+  transform: translate(2px, -2px);
+}
+
+/* 最近文章：最新一篇通栏展示，其余两篇并排 */
 .recent-grid {
   display: grid;
-  grid-template-columns: 1.35fr 1fr 1fr;
-  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
 }
 
 .recent-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -426,26 +494,48 @@ const lastUpdated = computed(() =>
   background: var(--surface-glass-soft);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  transition: border-color var(--transition-normal);
+  transition:
+    border-color var(--transition-normal),
+    box-shadow var(--transition-lift),
+    transform var(--transition-lift);
 }
 
 .recent-card:hover {
   color: inherit;
-  border-color: var(--hover-border);
+  border-color: var(--accent-border);
+  box-shadow: var(--shadow-md), var(--shadow-glow);
+  transform: translateY(-4px);
+}
+
+.recent-card.is-featured {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
 }
 
 .recent-card__cover {
   position: relative;
-  height: 210px;
+  height: 200px;
   overflow: hidden;
   background: var(--bg-elevated);
+}
+
+.is-featured .recent-card__cover {
+  height: auto;
+  min-height: 320px;
+}
+
+/* 图片铺满封面区，不参与撑高卡片 */
+.is-featured .recent-card__cover img {
+  position: absolute;
+  inset: 0;
 }
 
 .recent-card__cover::after {
   position: absolute;
   inset: 0;
   content: '';
-  background: linear-gradient(to top, rgb(8 9 9 / 70%), transparent 60%);
+  background: var(--cover-shade);
 }
 
 .recent-card__cover img {
@@ -499,7 +589,31 @@ const lastUpdated = computed(() =>
   display: flex;
   flex: 1;
   flex-direction: column;
-  padding: 22px;
+  padding: 24px;
+}
+
+.is-featured .recent-card__body {
+  justify-content: center;
+  padding: clamp(28px, 4vw, 44px);
+}
+
+.recent-card__kicker {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 16px;
+  font: 500 0.68rem/1 var(--font-mono);
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}
+
+.recent-card__kicker i {
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+  border-radius: 50%;
+  animation: pulse-dot 2.4s ease-in-out infinite;
 }
 
 .recent-card__meta {
@@ -514,13 +628,16 @@ const lastUpdated = computed(() =>
 
 .recent-card__title {
   margin-bottom: 10px;
-  font-size: 1.13rem;
+  font-size: 1.2rem;
   line-height: 1.45;
   transition: color var(--transition-fast);
 }
 
 .is-featured .recent-card__title {
-  font-size: 1.42rem;
+  margin-bottom: 14px;
+  font-size: clamp(1.5rem, 2.6vw, 1.95rem);
+  line-height: 1.35;
+  letter-spacing: -0.02em;
 }
 
 .recent-card:hover .recent-card__title {
@@ -531,10 +648,20 @@ const lastUpdated = computed(() =>
   display: -webkit-box;
   margin-bottom: 16px;
   overflow: hidden;
-  font-size: 0.8rem;
-  line-height: 1.75;
+  font-size: 0.85rem;
+  line-height: 1.8;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+}
+
+.is-featured .recent-card__summary {
+  margin-bottom: 22px;
+  font-size: 0.92rem;
+  -webkit-line-clamp: 4;
+}
+
+.is-featured .recent-card__tags {
+  margin-top: 0;
 }
 
 .recent-card__tags {
@@ -557,6 +684,26 @@ const lastUpdated = computed(() =>
   min-height: 36px;
   padding: 6px 16px;
   font-size: 0.86rem;
+  transition:
+    color var(--transition-fast),
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    transform 0.3s var(--ease-out-expo);
+}
+
+.topic-list .chip:hover {
+  color: var(--accent);
+  border-color: var(--accent-border);
+  transform: translateY(-2px);
+}
+
+.topic-list .chip.is-hot {
+  color: var(--text-primary);
+  border-color: var(--border-primary);
+}
+
+.topic-list .chip.is-hot .chip__count {
+  color: var(--accent);
 }
 
 /* 结尾 */
@@ -586,6 +733,56 @@ const lastUpdated = computed(() =>
 @keyframes orbit {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes draw-line {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes line-up {
+  from {
+    opacity: 0;
+    transform: translateY(105%);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes orbit-in {
+  from {
+    opacity: 0;
+    transform: scale(0.86) rotate(-12deg);
+  }
+}
+
+@keyframes breathe {
+  from {
+    opacity: 0.55;
+    transform: scale(0.94);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, currentcolor 0%, transparent);
+  }
+
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, currentcolor 20%, transparent);
   }
 }
 
@@ -639,9 +836,22 @@ const lastUpdated = computed(() =>
     grid-template-columns: 1fr;
   }
 
+  .recent-card.is-featured {
+    display: flex;
+  }
+
+  .is-featured .recent-card__cover {
+    height: 220px;
+    min-height: 0;
+  }
+
+  .is-featured .recent-card__body {
+    padding: 24px;
+  }
+
   .recent-card__title,
   .is-featured .recent-card__title {
-    font-size: 1.18rem;
+    font-size: 1.22rem;
   }
 
   .closing {

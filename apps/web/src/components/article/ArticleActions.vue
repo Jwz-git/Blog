@@ -10,12 +10,14 @@
         v-else
         type="button"
         class="action"
-        :class="{ 'is-active': stats?.liked }"
+        :class="{ 'is-active': stats?.liked, 'is-popping': popping }"
         :aria-pressed="Boolean(stats?.liked)"
         :disabled="!stats || pending"
         @click="toggleLike"
       >
-        <AppIcon :name="stats?.liked ? 'heart-filled' : 'heart'" :size="16" />
+        <span class="action__heart" aria-hidden="true">
+          <AppIcon :name="stats?.liked ? 'heart-filled' : 'heart'" :size="16" />
+        </span>
         <span>{{ stats?.liked ? '已点赞' : '点赞' }}</span>
         <span v-if="stats" class="action__count">{{ stats.likes }}</span>
       </button>
@@ -56,7 +58,10 @@ const pending = ref(false)
 const error = ref('')
 const shareLabel = ref('分享')
 const shared = ref(false)
+// 点亮时播放一次心跳动画
+const popping = ref(false)
 let shareTimer = 0
+let popTimer = 0
 
 const loginHref = computed(() => loginUrl(route.fullPath))
 const articlePath = slug => `/articles/${encodeURIComponent(slug)}`
@@ -82,6 +87,9 @@ async function toggleLike() {
   error.value = ''
   // 先更新界面，失败时再回滚
   stats.value = { ...stats.value, liked, likes: stats.value.likes + (liked ? 1 : -1) }
+  popping.value = liked
+  clearTimeout(popTimer)
+  if (liked) popTimer = setTimeout(() => (popping.value = false), 700)
   try {
     await apiRequest(`${articlePath(props.slug)}/like`, { method: liked ? 'PUT' : 'DELETE' })
   } catch (reason) {
@@ -115,7 +123,10 @@ async function share() {
 watch(() => props.slug, slug => loadStats(slug), { immediate: true })
 // 登录状态变化后重新读取「是否已点赞」
 watch(currentUser, () => loadStats(props.slug, { countView: false }))
-onUnmounted(() => clearTimeout(shareTimer))
+onUnmounted(() => {
+  clearTimeout(shareTimer)
+  clearTimeout(popTimer)
+})
 </script>
 
 <style scoped>
@@ -158,6 +169,56 @@ button.action:hover:not(:disabled) {
 button.action.is-active:hover:not(:disabled) {
   color: var(--danger);
   border-color: var(--danger);
+}
+
+.action__heart {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+/* 点亮：心形弹跳，外圈扩散一道光环 */
+.is-popping .action__heart svg {
+  animation: heart-pop 0.6s var(--ease-spring);
+}
+
+.is-popping .action__heart::after {
+  position: absolute;
+  inset: -6px;
+  content: '';
+  border: 2px solid currentcolor;
+  border-radius: 50%;
+  animation: heart-ring 0.6s ease-out forwards;
+}
+
+@keyframes heart-pop {
+  0% {
+    transform: scale(1);
+  }
+
+  35% {
+    transform: scale(1.4);
+  }
+
+  65% {
+    transform: scale(0.9);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes heart-ring {
+  from {
+    opacity: 0.7;
+    transform: scale(0.3);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.5);
+  }
 }
 
 .action--static {

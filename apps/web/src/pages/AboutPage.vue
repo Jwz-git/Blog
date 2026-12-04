@@ -3,8 +3,10 @@
     <div class="container about">
       <PageHeader eyebrow="ABOUT" title="关于" description="关于我，也关于这个博客。" />
 
-      <section class="about-intro" aria-labelledby="about-me">
-        <img class="about-intro__avatar" :src="avatar" alt="Jwz 的头像" width="112" height="112" />
+      <section v-reveal class="about-intro" aria-labelledby="about-me">
+        <span class="about-intro__avatar">
+          <img :src="avatar" alt="Jwz 的头像" width="112" height="112" />
+        </span>
         <div class="about-intro__text">
           <h2 id="about-me" class="about-heading">你好，我是 Jwz</h2>
           <p>
@@ -14,12 +16,13 @@
         </div>
       </section>
 
-      <section class="about-section" aria-labelledby="about-blog">
+      <section v-reveal class="about-section" aria-labelledby="about-blog">
         <h2 id="about-blog" class="about-heading">在这里你会读到</h2>
         <div class="about-cards">
           <RouterLink
             v-for="category in categories"
             :key="category.type"
+            v-spotlight
             :to="{ path: '/articles', query: { type: category.type } }"
             class="about-card"
           >
@@ -30,7 +33,7 @@
         </div>
       </section>
 
-      <section class="about-section" aria-labelledby="about-stack">
+      <section v-reveal class="about-section" aria-labelledby="about-stack">
         <h2 id="about-stack" class="about-heading">常用的技术</h2>
         <ul class="stack-list">
           <li v-for="tech in techStack" :key="tech.name">
@@ -42,9 +45,9 @@
       </section>
 
       <section class="about-section" aria-labelledby="about-timeline">
-        <h2 id="about-timeline" class="about-heading">博客历程</h2>
+        <h2 id="about-timeline" v-reveal class="about-heading">博客历程</h2>
         <ol class="timeline">
-          <li v-for="item in timeline" :key="item.date">
+          <li v-for="item in timeline" :key="item.date" v-reveal>
             <time class="timeline__date">{{ item.date }}</time>
             <h3 class="timeline__title">{{ item.title }}</h3>
             <p class="timeline__desc">{{ item.desc }}</p>
@@ -52,7 +55,7 @@
         </ol>
       </section>
 
-      <section class="about-section" aria-labelledby="about-contact">
+      <section v-reveal class="about-section" aria-labelledby="about-contact">
         <h2 id="about-contact" class="about-heading">找到我</h2>
         <p class="about-section__lead">欢迎在这些地方关注我，也可以通过 RSS 订阅博客的更新。</p>
         <SocialLinks variant="buttons" with-rss />
@@ -121,12 +124,39 @@ const timeline = [
   border-radius: var(--radius-lg);
 }
 
+/* 头像外圈一道缓慢转动的金色渐变环 */
 .about-intro__avatar {
+  position: relative;
+  display: block;
   width: 112px;
   height: 112px;
-  object-fit: cover;
-  border: 1px solid var(--border-primary);
+  padding: 3px;
   border-radius: 50%;
+}
+
+.about-intro__avatar::before {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: conic-gradient(from 0deg, var(--accent), transparent 30%, var(--accent-cool) 55%, transparent 80%, var(--accent));
+  border-radius: 50%;
+  animation: ring-spin 12s linear infinite;
+}
+
+.about-intro__avatar img {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--bg-surface);
+  border: 3px solid var(--bg-surface);
+  border-radius: 50%;
+}
+
+@keyframes ring-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .about-intro__text p {
@@ -154,6 +184,7 @@ const timeline = [
 }
 
 .about-card {
+  position: relative;
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 6px 14px;
@@ -163,12 +194,17 @@ const timeline = [
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  transition: border-color var(--transition-fast);
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-lift),
+    transform var(--transition-lift);
 }
 
 .about-card:hover {
   color: inherit;
   border-color: var(--accent-border);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-3px);
 }
 
 .about-card__count {
@@ -204,6 +240,14 @@ const timeline = [
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
+  transition:
+    border-color var(--transition-fast),
+    transform var(--transition-lift);
+}
+
+.stack-list li:hover {
+  border-color: var(--border-primary);
+  transform: translateY(-2px);
 }
 
 .stack-list__mark {
@@ -244,7 +288,7 @@ const timeline = [
   left: 5px;
   width: 1px;
   content: '';
-  background: var(--border-primary);
+  background: linear-gradient(to bottom, var(--accent), var(--border-primary) 40%);
 }
 
 .timeline li {
@@ -261,6 +305,19 @@ const timeline = [
   background: var(--bg-primary);
   border: 2px solid var(--accent);
   border-radius: 50%;
+}
+
+/* 最近的一站：实心圆点，外圈缓慢闪烁 */
+.timeline li:last-child::before {
+  color: var(--accent);
+  background: var(--accent);
+  animation: timeline-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes timeline-pulse {
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, currentcolor 18%, transparent);
+  }
 }
 
 .timeline__date {

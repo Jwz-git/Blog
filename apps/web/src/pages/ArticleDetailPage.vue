@@ -56,8 +56,8 @@
         />
 
         <div class="article-after">
-          <p class="article-end" aria-hidden="true"><span>END</span></p>
-          <ArticleActions :slug="article.slug" :title="article.title" :summary="article.summary" />
+          <p v-reveal class="article-end" aria-hidden="true"><span>END</span></p>
+          <ArticleActions v-reveal :slug="article.slug" :title="article.title" :summary="article.summary" />
           <ArticlePager :older="older" :newer="newer" />
           <RelatedArticles :articles="related" />
           <CommentSection v-if="serverFeaturesEnabled" :slug="article.slug" />

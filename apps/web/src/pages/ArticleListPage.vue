@@ -108,11 +108,19 @@
         </ul>
       </div>
 
-      <ol v-if="paged.length" class="article-list">
-        <li v-for="article in paged" :key="article.slug">
-          <ArticleListItem :article="article" :terms="terms" :current-tag="filters.tag" />
-        </li>
-      </ol>
+      <div v-if="paged.length" class="article-groups">
+        <section v-for="group in groups" :key="group.year" class="article-group" :aria-labelledby="`year-${group.year}`">
+          <h2 :id="`year-${group.year}`" v-reveal class="article-group__year">
+            <span>{{ group.year }}</span>
+            <small>{{ group.total }} 篇</small>
+          </h2>
+          <ol class="article-list">
+            <li v-for="article in group.items" :key="article.slug" v-reveal>
+              <ArticleListItem :article="article" :terms="terms" :current-tag="filters.tag" :heading-level="3" />
+            </li>
+          </ol>
+        </section>
+      </div>
 
       <div v-else class="empty-state">
         <AppIcon name="search" :size="28" />
@@ -202,6 +210,23 @@ const activeFilters = computed(() =>
     filters.value.series && { key: 'series', label: `系列：${filters.value.series}` }
   ].filter(Boolean)
 )
+
+// 当前页的文章按年份分组；年份旁边显示筛选结果里这一年一共有几篇
+const groups = computed(() => {
+  const totals = new Map()
+  for (const article of filtered.value) {
+    const year = article.date.slice(0, 4)
+    totals.set(year, (totals.get(year) || 0) + 1)
+  }
+  const result = []
+  for (const article of paged.value) {
+    const year = article.date.slice(0, 4)
+    const last = result.at(-1)
+    if (last?.year === year) last.items.push(article)
+    else result.push({ year, total: totals.get(year), items: [article] })
+  }
+  return result
+})
 
 const clearSearch = () => {
   search.value = ''
@@ -337,6 +362,40 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 }
 
 /* 结果状态 */
+/* 按年份分组：桌面端年份在左侧随滚动吸附，窄屏时变成分隔标题 */
+.article-group {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  column-gap: 28px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.article-group:last-child {
+  border-bottom: 0;
+}
+
+.article-group__year {
+  position: sticky;
+  top: calc(var(--nav-height) + 20px);
+  display: grid;
+  gap: 8px;
+  align-self: start;
+  padding-top: 28px;
+  font: 600 1.9rem/1 var(--font-serif);
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.article-group__year small {
+  font: 0.68rem/1 var(--font-mono);
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+}
+
+.article-list > li:last-child :deep(.article-card) {
+  border-bottom: 0;
+}
+
 .list-status {
   display: flex;
   flex-wrap: wrap;
@@ -482,6 +541,33 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   width: 24px;
   height: 38px;
   color: var(--text-muted);
+}
+
+@media (width <= 768px) {
+  .article-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .article-group__year {
+    position: static;
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    padding-top: 26px;
+    font-size: 1.45rem;
+  }
+
+  .article-group__year::after {
+    flex: 1;
+    order: 1;
+    height: 1px;
+    content: '';
+    background: var(--border-subtle);
+  }
+
+  .article-group__year small {
+    order: 2;
+  }
 }
 
 @media (width <= 640px) {

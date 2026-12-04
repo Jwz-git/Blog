@@ -1,5 +1,5 @@
 <template>
-  <section v-if="articles.length" class="related" aria-labelledby="related-title">
+  <section v-if="articles.length" v-reveal class="related" aria-labelledby="related-title">
     <h2 id="related-title" class="related__title">相关文章</h2>
     <ul class="related__list">
       <li v-for="item in articles" :key="item.slug">

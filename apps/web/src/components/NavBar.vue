@@ -7,12 +7,24 @@
       </RouterLink>
 
       <nav id="site-navigation" ref="drawer" class="navbar__links" aria-label="主导航">
+        <span
+          class="nav-indicator"
+          :class="{ 'is-visible': indicator.visible, 'is-ready': indicatorReady }"
+          :style="{
+            '--x': `${indicator.x}px`,
+            '--y': `${indicator.y}px`,
+            '--w': `${indicator.width}px`,
+            '--h': `${indicator.height}px`
+          }"
+          aria-hidden="true"
+        ></span>
         <RouterLink
-          v-for="link in navLinks"
+          v-for="(link, index) in navLinks"
           :key="link.path"
           :to="link.path"
           class="nav-link"
           :class="{ 'is-active': isActive(link.path) }"
+          :style="{ '--i': index }"
         >
           {{ link.label }}
         </RouterLink>
@@ -60,6 +72,8 @@ const menuOpen = ref(false)
 const isScrolled = ref(false)
 const drawer = ref(null)
 const toggle = ref(null)
+const indicator = ref({ x: 0, y: 0, width: 0, height: 0, visible: false })
+const indicatorReady = ref(false)
 
 const canWrite = computed(() => serverFeaturesEnabled && (import.meta.env.DEV || currentUser.value?.role === 'admin'))
 const navLinks = computed(() => [
@@ -81,6 +95,26 @@ const onKeydown = event => {
   toggle.value?.focus()
 }
 
+/* 桌面端当前栏目下方的胶囊：量出激活链接的位置，切换页面时滑过去 */
+function measureIndicator() {
+  const active = drawer.value?.querySelector('.nav-link.is-active')
+  if (!active || window.innerWidth <= 768) {
+    indicator.value = { ...indicator.value, visible: false }
+    return
+  }
+  indicator.value = {
+    x: active.offsetLeft,
+    y: active.offsetTop,
+    width: active.offsetWidth,
+    height: active.offsetHeight,
+    visible: true
+  }
+  // 第一次定位不做动画，之后再开启过渡，避免页面打开时胶囊从左侧滑进来
+  if (!indicatorReady.value) requestAnimationFrame(() => requestAnimationFrame(() => (indicatorReady.value = true)))
+}
+
+watch([() => route.path, () => navLinks.value.length], measureIndicator, { flush: 'post' })
+
 watch(() => route.fullPath, () => (menuOpen.value = false))
 watch(menuOpen, async open => {
   document.body.classList.toggle('is-locked', open)
@@ -89,14 +123,24 @@ watch(menuOpen, async open => {
   drawer.value?.querySelector('a')?.focus()
 })
 
+let resizeObserver = null
+
 onMounted(() => {
   onScroll()
+  measureIndicator()
+  // 字体加载完成、窗口缩放或出现「写作」入口时，链接宽度都会变化
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(measureIndicator)
+    resizeObserver.observe(drawer.value)
+  }
+  document.fonts?.ready.then(measureIndicator)
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('resize', onResize, { passive: true })
   window.addEventListener('keydown', onKeydown)
 })
 
 onUnmounted(() => {
+  resizeObserver?.disconnect()
   window.removeEventListener('scroll', onScroll)
   window.removeEventListener('resize', onResize)
   window.removeEventListener('keydown', onKeydown)
@@ -191,26 +235,52 @@ onUnmounted(() => {
 
 /* Links */
 .navbar__links {
+  position: relative;
   display: flex;
   gap: 6px;
   align-items: center;
 }
 
 .nav-link {
+  position: relative;
+  z-index: 1;
   padding: 8px 14px;
   font-size: 0.9rem;
   color: var(--text-secondary);
   letter-spacing: 0.02em;
   border-radius: var(--radius-pill);
-  transition:
-    color var(--transition-fast),
-    background-color var(--transition-fast);
+  transition: color var(--transition-fast);
 }
 
 .nav-link:hover,
 .nav-link.is-active {
   color: var(--text-primary);
+}
+
+/* 激活链接下方的胶囊，切换页面时滑动到新位置 */
+.nav-indicator {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: var(--w);
+  height: var(--h);
+  pointer-events: none;
   background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 -1px 0 var(--accent-border);
+  opacity: 0;
+}
+
+.nav-indicator.is-visible {
+  opacity: 1;
+}
+
+.nav-indicator.is-ready {
+  transition:
+    left 0.55s var(--ease-out-expo),
+    width 0.55s var(--ease-out-expo),
+    opacity 0.3s ease;
 }
 
 .navbar__social {
@@ -313,6 +383,17 @@ onUnmounted(() => {
     background: none;
   }
 
+  .nav-indicator {
+    display: none;
+  }
+
+  /* 抽屉打开时链接依次滑入 */
+  .is-open .nav-link,
+  .is-open .navbar__social {
+    animation: drawer-item 0.5s var(--ease-out-expo) both;
+    animation-delay: calc(var(--i, 5) * 45ms + 80ms);
+  }
+
   .navbar__social {
     display: flex;
     margin-top: 28px;
@@ -344,6 +425,13 @@ onUnmounted(() => {
   .menu-toggle {
     width: 44px;
     height: 44px;
+  }
+}
+
+@keyframes drawer-item {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
   }
 }
 

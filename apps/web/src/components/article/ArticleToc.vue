@@ -15,6 +15,10 @@
         {{ heading.text }}
       </a>
     </nav>
+    <button type="button" class="toc-top" :class="{ 'is-visible': progress > 3 }" @click="toTop">
+      <AppIcon name="arrow-up" :size="13" />
+      回到顶部
+    </button>
   </aside>
 
   <details v-else ref="details" class="toc-inline">
@@ -56,8 +60,11 @@ const roundedProgress = computed(() => Math.round(props.progress * 10) / 10)
 const minLevel = computed(() => Math.min(...props.headings.map(heading => heading.level)))
 const indentOf = heading => Math.min(2, heading.level - minLevel.value)
 
+const smooth = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')
+const toTop = () => window.scrollTo({ top: 0, behavior: smooth() })
+
 function jump(id) {
-  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  document.getElementById(id)?.scrollIntoView({ behavior: smooth(), block: 'start' })
   if (details.value) details.value.open = false
 }
 </script>
@@ -130,6 +137,37 @@ function jump(id) {
 .toc-link.is-active {
   color: var(--accent);
   border-left-color: var(--accent);
+}
+
+.toc-top {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin: 18px 0 0 14px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    color var(--transition-fast),
+    opacity 0.3s ease,
+    transform 0.4s var(--ease-out-expo),
+    visibility 0s linear 0.3s;
+}
+
+.toc-top.is-visible {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition:
+    color var(--transition-fast),
+    opacity 0.3s ease,
+    transform 0.4s var(--ease-out-expo);
+}
+
+.toc-top:hover {
+  color: var(--accent);
 }
 
 /* 窄屏：可折叠的目录卡片 */

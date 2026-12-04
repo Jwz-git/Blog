@@ -2,7 +2,7 @@ import { ref, watch } from 'vue'
 
 /** 主题偏好：system（跟随系统）/ light / dark。index.html 里有同样逻辑的预渲染脚本，避免首屏闪烁。 */
 const STORAGE_KEY = 'theme'
-const THEME_COLORS = { dark: '#0b0c0c', light: '#f4f1e9' }
+const THEME_COLORS = { dark: '#0e0d0b', light: '#f5f1e8' }
 const media = matchMedia('(prefers-color-scheme: dark)')
 
 const readPreference = () => {

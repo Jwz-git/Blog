@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Jwz's Blog · 技术笔记与生活随笔</title>
   <meta name="description" content="Jwz 的个人博客，记录编程学习中的技术笔记，也写写生活里的随笔。" />
-  <meta name="theme-color" content="#0b0c0c" />
+  <meta name="theme-color" content="#0e0d0b" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Jwz's Blog" />
   <link rel="icon" type="image/svg+xml" href="%BASE_URL%image/favicon.svg?v=2" />
@@ -16,7 +16,7 @@
       var preference = localStorage.getItem('theme') || 'system'
       var theme = preference === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : preference
       document.documentElement.dataset.theme = theme
-      document.querySelector('meta[name="theme-color"]').setAttribute('content', theme === 'dark' ? '#0b0c0c' : '#f4f1e9')
+      document.querySelector('meta[name="theme-color"]').setAttribute('content', theme === 'dark' ? '#0e0d0b' : '#f5f1e8')
     } catch (e) {}
   </script>
 </head>

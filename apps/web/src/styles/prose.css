@@ -28,11 +28,23 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 
+/* 二级标题左侧一道金色竖条，比整行底线更轻 */
 .article-content h2 {
+  position: relative;
   margin: 2em 0 0.8em;
-  padding-bottom: 0.3em;
+  padding-left: 0.8em;
   font-size: 1.5rem;
-  border-bottom: 1px solid var(--border-subtle);
+}
+
+.article-content h2::before {
+  position: absolute;
+  top: 0.22em;
+  bottom: 0.22em;
+  left: 0;
+  width: 4px;
+  content: '';
+  background: linear-gradient(to bottom, var(--accent), color-mix(in srgb, var(--accent) 25%, transparent));
+  border-radius: 2px;
 }
 
 .article-content h3 {
@@ -64,12 +76,16 @@
 .article-content a {
   color: var(--accent);
   text-decoration: underline;
-  text-decoration-color: transparent;
-  text-underline-offset: 3px;
-  transition: text-decoration-color var(--transition-fast);
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--accent-border);
+  text-underline-offset: 4px;
+  transition:
+    color var(--transition-fast),
+    text-decoration-color var(--transition-fast);
 }
 
 .article-content a:hover {
+  color: var(--accent-hover);
   text-decoration-color: currentcolor;
 }
 
@@ -98,9 +114,9 @@
 /* Blockquote */
 .article-content blockquote {
   margin: 1.5em 0;
-  padding: 0.8em 1.2em;
+  padding: 0.9em 1.3em;
   color: var(--text-secondary);
-  background: var(--bg-surface);
+  background: linear-gradient(90deg, var(--accent-muted), var(--bg-surface) 55%);
   border-left: 3px solid var(--accent);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
@@ -116,8 +132,8 @@
   font-size: 0.88em;
   color: var(--inline-code-text);
   background: var(--inline-code-bg);
-  border: 1px solid var(--quote-border);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--inline-code-border);
+  border-radius: var(--radius-xs);
 }
 
 /* Code blocks：markdown 渲染器输出 .code-block > .code-block__bar + pre */
@@ -127,6 +143,7 @@
   background: var(--code-bg);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
 }
 
 .article-content .code-block__bar {
@@ -282,11 +299,23 @@
   background: var(--bg-surface);
 }
 
+/* 分隔线：居中的三个点 */
 .article-content hr {
-  height: 1px;
-  margin: 2em 0;
-  background: var(--border-primary);
+  height: auto;
+  margin: 2.4em 0;
+  overflow: visible;
+  text-align: center;
+  background: none;
   border: none;
+}
+
+.article-content hr::before {
+  font: 1rem/1 var(--font-serif);
+  color: var(--accent);
+  /* 字间距会加在最后一个点后面，左侧补上同样的距离保持居中 */
+  padding-left: 1.2em;
+  letter-spacing: 1.2em;
+  content: '· · ·';
 }
 
 /* Images */
@@ -294,6 +323,7 @@
   margin: 1.5em auto;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
 }
 
 .article-content.is-zoomable img {

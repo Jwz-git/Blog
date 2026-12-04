@@ -71,6 +71,25 @@ defineProps({
   color: inherit;
 }
 
+/* 悬停时左侧亮起的金线 */
+.article-card::before {
+  position: absolute;
+  top: 26px;
+  bottom: 26px;
+  left: -15px;
+  width: 2px;
+  content: '';
+  background: linear-gradient(to bottom, var(--accent), transparent);
+  border-radius: 1px;
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform 0.5s var(--ease-out-expo);
+}
+
+.article-card:hover::before {
+  transform: scaleY(1);
+}
+
 .article-card-meta {
   display: flex;
   flex-wrap: wrap;
@@ -142,6 +161,16 @@ defineProps({
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
+  transition:
+    transform 0.5s var(--ease-out-expo),
+    box-shadow 0.5s var(--ease-out-expo),
+    border-color var(--transition-normal);
+}
+
+.article-card:hover .article-card-media {
+  border-color: var(--accent-border);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-3px);
 }
 
 .article-card-media img {
@@ -199,6 +228,10 @@ defineProps({
   }
 
   .article-card-arrow {
+    display: none;
+  }
+
+  .article-card::before {
     display: none;
   }
 }

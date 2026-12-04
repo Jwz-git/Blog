@@ -163,6 +163,8 @@ test.describe('touch screens', () => {
   test('music player buttons respond to taps', async ({ page }) => {
     await page.goto('/')
     const player = page.getByRole('region', { name: '音乐播放器' })
+    // 手机上播放器默认收成一张唱片，先点开
+    await player.getByRole('button', { name: /展开播放器/ }).tap()
     const title = player.locator('.player-title')
     const first = await title.textContent()
     await player.getByRole('button', { name: '下一首' }).tap()
@@ -171,6 +173,9 @@ test.describe('touch screens', () => {
     await handle.tap()
     await expect(handle).toHaveAttribute('aria-expanded', 'true')
     await expect(player.getByRole('list', { name: '播放列表' })).toBeVisible()
+    await player.getByRole('button', { name: '收起播放器' }).tap()
+    await expect(player.getByRole('button', { name: /展开播放器/ })).toBeVisible()
+    await expect(player.getByRole('list', { name: '播放列表' })).toHaveCount(0)
   })
 })
 

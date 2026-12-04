@@ -2,12 +2,12 @@
   <section
     ref="root"
     class="music-player"
-    :class="{ 'is-expanded': expanded, 'is-playing': playing, 'is-dragging': dragging }"
+    :class="{ 'is-expanded': expanded, 'is-playing': playing, 'is-dragging': dragging, 'is-collapsed': collapsed }"
     :style="{ right: `${position.x}px`, bottom: `${position.y}px` }"
     aria-label="音乐播放器"
   >
     <Transition name="panel">
-      <div v-if="expanded" id="music-player-panel" class="player-panel">
+      <div v-if="expanded && !collapsed" id="music-player-panel" class="player-panel">
         <div class="player-row">
           <span class="player-time">{{ formatTime(currentTime) }}</span>
           <input
@@ -63,36 +63,54 @@
       </div>
     </Transition>
 
-    <div class="player-bar">
+    <Transition name="dock" mode="out-in">
       <button
+        v-if="collapsed"
+        key="disc"
         type="button"
-        class="player-handle"
-        :aria-expanded="expanded"
-        aria-controls="music-player-panel"
-        :aria-label="`${expanded ? '收起' : '展开'}播放器，当前歌曲：${current.title}`"
+        class="player-disc"
+        :aria-label="`展开播放器，当前歌曲：${current.title}`"
         title="点击展开，按住可拖动"
         @pointerdown="onPointerDown"
-        @click="onHandleClick"
+        @click="onDiscClick"
       >
-        <span class="player-eq" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span class="player-meta">
-          <span class="player-title">{{ current.title }}</span>
-          <span class="player-artist">{{ current.artist || '未知歌手' }}</span>
-        </span>
+        <span class="player-disc__vinyl" aria-hidden="true"></span>
       </button>
 
-      <div class="player-controls">
-        <button type="button" class="player-btn" aria-label="上一首" @click="step(-1)">
-          <AppIcon name="skip-back" :size="15" />
+      <div v-else key="bar" class="player-bar">
+        <button
+          type="button"
+          class="player-handle"
+          :aria-expanded="expanded"
+          aria-controls="music-player-panel"
+          :aria-label="`${expanded ? '收起' : '展开'}播放面板，当前歌曲：${current.title}`"
+          title="点击展开，按住可拖动"
+          @pointerdown="onPointerDown"
+          @click="onHandleClick"
+        >
+          <span class="player-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="player-meta">
+            <span class="player-title">{{ current.title }}</span>
+            <span class="player-artist">{{ current.artist || '未知歌手' }}</span>
+          </span>
         </button>
-        <button type="button" class="player-btn player-btn--play" :aria-label="playing ? '暂停' : '播放'" @click="togglePlay">
-          <AppIcon :name="playing ? 'pause' : 'play'" :size="16" />
-        </button>
-        <button type="button" class="player-btn" aria-label="下一首" @click="step(1)">
-          <AppIcon name="skip-forward" :size="15" />
-        </button>
+
+        <div class="player-controls">
+          <button type="button" class="player-btn" aria-label="上一首" @click="step(-1)">
+            <AppIcon name="skip-back" :size="15" />
+          </button>
+          <button type="button" class="player-btn player-btn--play" :aria-label="playing ? '暂停' : '播放'" @click="togglePlay">
+            <AppIcon :name="playing ? 'pause' : 'play'" :size="16" />
+          </button>
+          <button type="button" class="player-btn" aria-label="下一首" @click="step(1)">
+            <AppIcon name="skip-forward" :size="15" />
+          </button>
+          <button type="button" class="player-btn player-btn--fold" aria-label="收起播放器" title="收起" @click="collapse">
+            <AppIcon name="minus" :size="15" />
+          </button>
+        </div>
       </div>
-    </div>
+    </Transition>
 
     <audio
       ref="audio"
@@ -115,6 +133,7 @@ import { songs } from '../data/music.js'
 
 const POSITION_KEY = 'music-player-position'
 const VOLUME_KEY = 'music-player-volume'
+const COLLAPSED_KEY = 'music-player-collapsed'
 const DRAG_THRESHOLD = 6
 const EDGE = 8
 
@@ -145,6 +164,8 @@ const muted = ref(false)
 const error = ref('')
 const position = ref({ x: 20, y: 20 })
 const dragging = ref(false)
+// 收起成一张唱片：手机屏幕上默认收起，避免挡住正文；之后记住用户的选择
+const collapsed = ref(Boolean(readJson(COLLAPSED_KEY, window.matchMedia?.('(max-width: 640px)').matches ?? false)))
 
 const current = computed(() => songs[currentIndex.value])
 const progress = computed(() => (duration.value ? (currentTime.value / duration.value) * 100 : 0))
@@ -291,7 +312,19 @@ function onHandleClick() {
   expanded.value = !expanded.value
 }
 
-watch(expanded, () => nextTick(keepInViewport))
+function onDiscClick() {
+  if (performance.now() < suppressClickUntil) return
+  collapsed.value = false
+}
+
+function collapse() {
+  expanded.value = false
+  collapsed.value = true
+}
+
+watch(collapsed, value => writeJson(COLLAPSED_KEY, value))
+// 展开、收起后尺寸变化，重新确认播放器仍在窗口内（等过渡动画换上新元素后再量）
+watch([expanded, collapsed], () => setTimeout(keepInViewport, 260))
 
 onMounted(() => {
   audio.value.volume = volume.value
@@ -314,8 +347,104 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: 290px;
+  align-items: flex-end;
+  width: 314px;
   max-width: calc(100vw - 16px);
+}
+
+.music-player.is-collapsed {
+  width: auto;
+}
+
+.player-bar,
+.player-panel {
+  width: 100%;
+}
+
+/* 收起状态：一张唱片，播放时缓慢旋转 */
+.player-disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  cursor: grab;
+  user-select: none;
+  background: var(--surface-glass);
+  border: 1px solid var(--border-primary);
+  border-radius: 50%;
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(18px);
+  touch-action: none;
+  transition:
+    border-color var(--transition-normal),
+    transform 0.4s var(--ease-out-expo);
+}
+
+.player-disc:hover {
+  border-color: var(--accent-border);
+  transform: scale(1.06);
+}
+
+.is-dragging .player-disc {
+  cursor: grabbing;
+}
+
+.player-disc__vinyl {
+  position: absolute;
+  inset: 5px;
+  background:
+    radial-gradient(circle, var(--bg-primary) 0 2px, transparent 2.5px),
+    radial-gradient(circle, transparent 0 7px, #0b0a08 7.5px),
+    var(--accent-gradient);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 6%);
+  animation: vinyl-spin 5s linear infinite paused;
+}
+
+/* 唱片纹路 */
+.player-disc__vinyl::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: repeating-radial-gradient(circle, transparent 0 2px, rgb(255 255 255 / 5%) 2.5px 3px);
+  border-radius: 50%;
+  -webkit-mask: radial-gradient(circle, transparent 0 8px, #000 8.5px);
+  mask: radial-gradient(circle, transparent 0 8px, #000 8.5px);
+}
+
+/* 高光画在不旋转的外层，转动时反光位置保持不变 */
+.player-disc::after {
+  position: absolute;
+  inset: 5px;
+  pointer-events: none;
+  content: '';
+  background: linear-gradient(135deg, rgb(255 255 255 / 16%), transparent 42%);
+  border-radius: 50%;
+}
+
+.is-playing .player-disc__vinyl {
+  animation-play-state: running;
+}
+
+@keyframes vinyl-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.dock-enter-active,
+.dock-leave-active {
+  transition:
+    opacity 0.2s ease,
+    transform 0.25s var(--ease-out-expo);
+  transform-origin: right bottom;
+}
+
+.dock-enter-from,
+.dock-leave-to {
+  opacity: 0;
+  transform: scale(0.88);
 }
 
 .player-bar {
@@ -468,6 +597,11 @@ onUnmounted(() => {
   background: var(--accent-muted);
 }
 
+.player-btn--fold {
+  width: 28px;
+  color: var(--text-muted);
+}
+
 /* 展开面板 */
 .player-panel {
   display: grid;
@@ -604,7 +738,11 @@ onUnmounted(() => {
 
 @media (width <= 480px) {
   .music-player {
-    width: 260px;
+    width: 286px;
+  }
+
+  .music-player.is-collapsed {
+    width: auto;
   }
 }
 </style>

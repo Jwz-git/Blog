@@ -4,8 +4,8 @@
       <PageHeader eyebrow="FRIENDS" title="友链" description="朋友们的博客，每一个都值得点进去逛逛。" />
 
       <ul class="friend-grid">
-        <li v-for="link in friendLinks" :key="link.url">
-          <a :href="link.url" target="_blank" rel="noopener noreferrer" class="friend-card">
+        <li v-for="link in friendLinks" :key="link.url" v-reveal>
+          <a v-spotlight :href="link.url" target="_blank" rel="noopener noreferrer" class="friend-card">
             <img class="friend-card__avatar" :src="link.avatar" alt="" loading="lazy" decoding="async" width="56" height="56" />
             <span class="friend-card__info">
               <span class="friend-card__name">{{ link.name }}</span>
@@ -17,7 +17,7 @@
         </li>
       </ul>
 
-      <section class="exchange" aria-labelledby="exchange-title">
+      <section v-reveal class="exchange" aria-labelledby="exchange-title">
         <div class="exchange__intro">
           <h2 id="exchange-title">交换友链</h2>
           <p>
@@ -99,13 +99,15 @@ onUnmounted(() => clearTimeout(timer))
   border-radius: var(--radius-lg);
   transition:
     border-color var(--transition-normal),
-    transform var(--transition-normal);
+    box-shadow var(--transition-lift),
+    transform var(--transition-lift);
 }
 
 .friend-card:hover {
   color: inherit;
   border-color: var(--accent-border);
-  transform: translateY(-2px);
+  box-shadow: var(--shadow-md), var(--shadow-glow);
+  transform: translateY(-4px);
 }
 
 .friend-card__avatar {
@@ -116,6 +118,16 @@ onUnmounted(() => clearTimeout(timer))
   background: var(--bg-elevated);
   border: 1px solid var(--border-primary);
   border-radius: 50%;
+  transition:
+    transform 0.6s var(--ease-spring),
+    border-color var(--transition-normal),
+    box-shadow var(--transition-normal);
+}
+
+.friend-card:hover .friend-card__avatar {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-muted);
+  transform: scale(1.06) rotate(-6deg);
 }
 
 .friend-card__info {

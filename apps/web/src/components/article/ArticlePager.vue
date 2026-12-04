@@ -1,13 +1,25 @@
 <template>
-  <nav v-if="older || newer" class="article-pager" aria-label="相邻文章">
-    <RouterLink v-if="older" :to="`/articles/${older.slug}`" class="pager-card pager-card--older" rel="prev">
+  <nav v-if="older || newer" v-reveal class="article-pager" aria-label="相邻文章">
+    <RouterLink
+      v-if="older"
+      v-spotlight
+      :to="`/articles/${older.slug}`"
+      class="pager-card pager-card--older"
+      rel="prev"
+    >
       <span class="pager-label"><AppIcon name="arrow-left" :size="14" />上一篇</span>
       <span class="pager-title">{{ older.title }}</span>
       <span class="pager-date">{{ formatDate(older.date) }}</span>
     </RouterLink>
     <span v-else class="pager-card pager-card--empty">已经是最早的一篇</span>
 
-    <RouterLink v-if="newer" :to="`/articles/${newer.slug}`" class="pager-card pager-card--newer" rel="next">
+    <RouterLink
+      v-if="newer"
+      v-spotlight
+      :to="`/articles/${newer.slug}`"
+      class="pager-card pager-card--newer"
+      rel="next"
+    >
       <span class="pager-label">下一篇<AppIcon name="arrow-right" :size="14" /></span>
       <span class="pager-title">{{ newer.title }}</span>
       <span class="pager-date">{{ formatDate(newer.date) }}</span>
@@ -36,6 +48,7 @@ defineProps({
 }
 
 .pager-card {
+  position: relative;
   display: grid;
   gap: 8px;
   align-content: start;
@@ -47,13 +60,29 @@ defineProps({
   border-radius: var(--radius-md);
   transition:
     border-color var(--transition-fast),
-    background-color var(--transition-fast);
+    background-color var(--transition-fast),
+    box-shadow var(--transition-lift),
+    transform var(--transition-lift);
 }
 
 a.pager-card:hover {
   color: inherit;
   background: var(--bg-surface-hover);
   border-color: var(--accent-border);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-3px);
+}
+
+.pager-label svg {
+  transition: transform 0.35s var(--ease-out-expo);
+}
+
+.pager-card--older:hover .pager-label svg {
+  transform: translateX(-3px);
+}
+
+.pager-card--newer:hover .pager-label svg {
+  transform: translateX(3px);
 }
 
 .pager-card--newer {

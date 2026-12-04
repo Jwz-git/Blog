@@ -1,66 +1,74 @@
 /*
  * 设计令牌：颜色、字体、尺寸与动效。
- * 默认是深色主题；<html data-theme="light"> 时切换为浅色主题。
+ * 默认是深色主题：暖调墨黑底色，金色为主强调色、鼠尾草绿为辅；
+ * <html data-theme="light"> 时切换为浅色主题：暖白纸张与古铜色。
  */
 :root {
   color-scheme: dark;
 
-  /* 背景与边框 */
-  --bg-primary: #0b0c0c;
-  --bg-surface: #121414;
-  --bg-surface-hover: #181b1a;
-  --bg-elevated: #1d201f;
-  --border-primary: #343733;
-  --border-subtle: #242724;
-  --hover-border: #494b45;
-  --surface-glass: rgb(18 20 20 / 78%);
-  --surface-glass-soft: rgb(18 20 20 / 72%);
-  --nav-bg: rgb(11 12 12 / 72%);
-  --nav-bg-scrolled: rgb(11 12 12 / 92%);
+  /* 背景与边框：灰色都带一点暖调，和金色强调色保持同一个色温 */
+  --bg-primary: #0e0d0b;
+  --bg-surface: #161512;
+  --bg-surface-hover: #1c1b17;
+  --bg-elevated: #22201c;
+  --border-primary: #37342d;
+  --border-subtle: #27251f;
+  --hover-border: #4d4940;
+  --surface-glass: rgb(22 21 18 / 80%);
+  --surface-glass-soft: rgb(22 21 18 / 64%);
+  --nav-bg: rgb(14 13 11 / 68%);
+  --nav-bg-scrolled: rgb(14 13 11 / 88%);
   --overlay: rgb(0 0 0 / 55%);
-  --page-glow-cool: rgb(129 155 144 / 10%);
-  --page-glow-warm: rgb(213 170 94 / 7%);
+  --page-glow-cool: rgb(147 179 160 / 8%);
+  --page-glow-warm: rgb(223 176 98 / 9%);
 
   /* 文字 */
-  --text-primary: #f0eee7;
-  --text-secondary: #aaa9a1;
-  --text-muted: #828479;
+  --text-primary: #f3eee4;
+  --text-secondary: #b5ad9f;
+  --text-muted: #8f887a;
 
   /* 强调色与状态色 */
-  --accent: #d5aa5e;
-  --accent-hover: #e4bd78;
-  --accent-muted: rgb(213 170 94 / 13%);
-  --accent-border: rgb(213 170 94 / 40%);
-  --accent-contrast: #15130e;
-  --accent-cool: #819b90;
-  --success: #93b878;
-  --danger: #d9736e;
-  --danger-muted: rgb(217 115 110 / 12%);
-  --reading-progress: var(--accent);
+  --accent: #dfb062;
+  --accent-hover: #ecc47f;
+  --accent-muted: rgb(223 176 98 / 13%);
+  --accent-border: rgb(223 176 98 / 40%);
+  --accent-contrast: #17130b;
+  --accent-gradient: linear-gradient(100deg, #f1d398 0%, #dfb062 45%, #cf8a52 100%);
+  --accent-cool: #93b3a0;
+  --accent-cool-muted: rgb(147 179 160 / 13%);
+  --success: #9cc283;
+  --danger: #e2806f;
+  --danger-muted: rgb(226 128 111 / 12%);
+  --reading-progress: linear-gradient(90deg, #cf8a52, #dfb062 60%, #f1d398);
 
-  /* 文章类型徽标 */
+  /* 文章类型徽标：知识用金色，随笔用鼠尾草绿 */
   --badge-knowledge-bg: var(--accent-muted);
   --badge-knowledge-text: var(--accent);
-  --badge-essay-bg: rgb(120 140 200 / 12%);
-  --badge-essay-text: #9badd5;
+  --badge-essay-bg: var(--accent-cool-muted);
+  --badge-essay-text: var(--accent-cool);
 
   /* 代码与引用 */
-  --code-bg: #171918;
-  --code-bar-bg: #1c1e1d;
-  --code-text: #d7dce2;
-  --inline-code-bg: #171918;
-  --inline-code-text: #e4bd78;
-  --quote-border: #8b6a35;
+  --code-bg: #181713;
+  --code-bar-bg: #1e1c18;
+  --code-text: #e0dbd1;
+  --inline-code-bg: rgb(223 176 98 / 9%);
+  --inline-code-text: #ecc47f;
+  --inline-code-border: rgb(223 176 98 / 22%);
+  --quote-border: #8f6c36;
 
-  /* 首页头像光球与封面滤镜 */
-  --hero-orb-start: #29302d;
-  --hero-orb-end: #121413;
-  --cover-filter: grayscale(0.18) saturate(0.72) brightness(0.72);
-  --cover-filter-hover: grayscale(0) saturate(0.9) brightness(0.84);
-  --thumb-filter: saturate(0.9) brightness(0.9);
+  /* 首页头像光球与封面 */
+  --hero-orb-start: #2c2a24;
+  --hero-orb-end: #13120f;
+  --cover-filter: saturate(0.78) brightness(0.8);
+  --cover-filter-hover: saturate(0.95) brightness(0.92);
+  --cover-shade: linear-gradient(to top, rgb(10 9 7 / 72%), transparent 58%);
+  --thumb-filter: saturate(0.88) brightness(0.88);
 
-  /* 字体 */
-  --font-serif: 'Songti SC', 'STSong', 'Noto Serif SC', 'Noto Serif CJK SC', 'Source Han Serif SC', 'SimSun', georgia,
+  /*
+   * 字体。标题用宋体系；Windows 没有合适的宋体时退到微软雅黑，
+   * 不再落到 SimSun——它的粗体是系统模拟出来的，大字号下发虚。
+   */
+  --font-serif: 'Songti SC', 'Noto Serif SC', 'Noto Serif CJK SC', 'Source Han Serif SC', 'STSong', 'Microsoft YaHei',
     serif;
   --font-sans: -apple-system, blinkmacsystemfont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
     'Noto Sans SC', 'Noto Sans CJK SC', sans-serif;
@@ -83,59 +91,66 @@
 
   /* 动效 */
   --ease-out: cubic-bezier(0.2, 0.75, 0.25, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --transition-fast: 0.18s ease;
   --transition-normal: 0.35s var(--ease-out);
+  --transition-lift: 0.45s var(--ease-out-expo);
 
   /* 阴影 */
-  --shadow-sm: 0 8px 24px rgb(0 0 0 / 16%);
-  --shadow-md: 0 18px 50px rgb(0 0 0 / 28%);
-  --shadow-lg: 0 32px 80px rgb(0 0 0 / 42%);
+  --shadow-sm: 0 8px 24px rgb(0 0 0 / 18%);
+  --shadow-md: 0 18px 50px rgb(0 0 0 / 30%);
+  --shadow-lg: 0 32px 80px rgb(0 0 0 / 44%);
+  --shadow-glow: 0 18px 50px -18px rgb(223 176 98 / 28%);
 }
 
 :root[data-theme='light'] {
   color-scheme: light;
 
-  --bg-primary: #f4f1e9;
-  --bg-surface: #fbfaf6;
-  --bg-surface-hover: #f0ece3;
+  --bg-primary: #f5f1e8;
+  --bg-surface: #fcfaf5;
+  --bg-surface-hover: #f0ebe0;
   --bg-elevated: #fff;
-  --border-primary: #c9c1b2;
-  --border-subtle: #ddd6c9;
-  --hover-border: #a79d8b;
-  --surface-glass: rgb(251 250 246 / 92%);
-  --surface-glass-soft: rgb(251 250 246 / 86%);
-  --nav-bg: rgb(244 241 233 / 82%);
-  --nav-bg-scrolled: rgb(251 250 246 / 96%);
-  --overlay: rgb(39 37 31 / 35%);
-  --page-glow-cool: rgb(85 118 106 / 8%);
-  --page-glow-warm: rgb(141 100 40 / 6%);
-  --text-primary: #27251f;
-  --text-secondary: #5d594f;
-  --text-muted: #6c665b;
-  --accent: #8d6428;
-  --accent-hover: #6f4c1b;
-  --accent-muted: rgb(141 100 40 / 12%);
-  --accent-border: rgb(141 100 40 / 35%);
-  --accent-contrast: #fbfaf6;
-  --accent-cool: #55766a;
-  --success: #4c7a3a;
-  --danger: #b4443f;
-  --danger-muted: rgb(180 68 63 / 10%);
-  --reading-progress: #4f2f08;
-  --badge-essay-bg: rgb(61 86 128 / 10%);
-  --badge-essay-text: #405b88;
+  --border-primary: #d5ccbb;
+  --border-subtle: #e5ddcf;
+  --hover-border: #b0a48f;
+  --surface-glass: rgb(252 250 245 / 90%);
+  --surface-glass-soft: rgb(252 250 245 / 78%);
+  --nav-bg: rgb(245 241 232 / 78%);
+  --nav-bg-scrolled: rgb(252 250 245 / 92%);
+  --overlay: rgb(39 35 27 / 35%);
+  --page-glow-cool: rgb(63 107 88 / 7%);
+  --page-glow-warm: rgb(176 120 40 / 9%);
+  --text-primary: #24211b;
+  --text-secondary: #575046;
+  --text-muted: #6e675b;
+  --accent: #875b1b;
+  --accent-hover: #6b460f;
+  --accent-muted: rgb(135 91 27 / 11%);
+  --accent-border: rgb(135 91 27 / 32%);
+  --accent-contrast: #fcfaf5;
+  --accent-gradient: linear-gradient(100deg, #a8762b 0%, #875b1b 45%, #9c4a22 100%);
+  --accent-cool: #3f6b58;
+  --accent-cool-muted: rgb(63 107 88 / 11%);
+  --success: #47753a;
+  --danger: #b1453b;
+  --danger-muted: rgb(177 69 59 / 10%);
+  --reading-progress: linear-gradient(90deg, #9c4a22, #875b1b 60%, #a8762b);
   --code-bg: #eee9df;
   --code-bar-bg: #e7e1d5;
   --code-text: #30352f;
-  --inline-code-bg: #ece5d8;
-  --inline-code-text: #704a18;
+  --inline-code-bg: rgb(135 91 27 / 8%);
+  --inline-code-text: #6b460f;
+  --inline-code-border: rgb(135 91 27 / 20%);
   --quote-border: #a87934;
-  --hero-orb-start: #d9e0d9;
-  --hero-orb-end: #b9c6be;
-  --cover-filter: grayscale(0.1) saturate(0.85) brightness(0.92);
+  --hero-orb-start: #e8e2d4;
+  --hero-orb-end: #cfc6b3;
+  --cover-filter: saturate(0.9) brightness(0.97);
   --cover-filter-hover: none;
+  --cover-shade: linear-gradient(to top, rgb(36 33 27 / 52%), transparent 55%);
   --thumb-filter: none;
   --shadow-sm: 0 8px 24px rgb(63 51 34 / 8%);
   --shadow-md: 0 18px 46px rgb(63 51 34 / 12%);
   --shadow-lg: 0 28px 70px rgb(63 51 34 / 16%);
+  --shadow-glow: 0 18px 46px -18px rgb(135 91 27 / 26%);
 }

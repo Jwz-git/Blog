@@ -1,6 +1,6 @@
 <template>
   <footer class="site-footer">
-    <div class="site-footer__inner">
+    <div class="container site-footer__inner">
       <div class="site-footer__brand">
         <RouterLink to="/" class="site-footer__sign" aria-label="返回首页">JWZ<span>°</span></RouterLink>
         <p>{{ site.description }}</p>
@@ -14,18 +14,25 @@
       <SocialLinks variant="icons" />
     </div>
 
-    <div class="site-footer__meta">
-      <span>© {{ years }} {{ site.author }}</span>
-      <span aria-hidden="true">·</span>
-      <span>
-        用 Vue 与 Markdown 搭建，
-        <a :href="site.repository" target="_blank" rel="noopener noreferrer">源码在 GitHub</a>
-      </span>
+    <div class="container">
+      <div class="site-footer__meta">
+        <span>© {{ years }} {{ site.author }}</span>
+        <span aria-hidden="true">·</span>
+        <span>
+          用 Vue 与 Markdown 搭建，
+          <a :href="site.repository" target="_blank" rel="noopener noreferrer">源码在 GitHub</a>
+        </span>
+        <button type="button" class="site-footer__top" @click="toTop">
+          回到顶部
+          <AppIcon name="arrow-up" :size="13" />
+        </button>
+      </div>
     </div>
   </footer>
 </template>
 
 <script setup>
+import AppIcon from './AppIcon.vue'
 import SocialLinks from './SocialLinks.vue'
 import { rssUrl, site } from '../config/site.js'
 
@@ -37,13 +44,33 @@ const links = [
 
 const currentYear = new Date().getFullYear()
 const years = currentYear > site.since ? `${site.since}–${currentYear}` : String(site.since)
+
+const toTop = () =>
+  window.scrollTo({
+    top: 0,
+    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+  })
 </script>
 
 <style scoped>
+/* 底部多留一些空白，滚动到底时右下角的音乐播放器不会压住页脚内容 */
 .site-footer {
+  position: relative;
   margin-top: auto;
-  padding: 56px 24px 32px;
+  padding: 56px 0 calc(92px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--border-subtle);
+}
+
+/* 顶部边线中间的一小段金色 */
+.site-footer::before {
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  width: min(240px, 40%);
+  height: 1px;
+  content: '';
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  transform: translateX(-50%);
 }
 
 .site-footer__inner {
@@ -52,8 +79,6 @@ const years = currentYear > site.since ? `${site.since}–${currentYear}` : Stri
   gap: 24px 48px;
   align-items: center;
   justify-content: space-between;
-  max-width: var(--max-width);
-  margin: 0 auto;
 }
 
 .site-footer__brand {
@@ -102,12 +127,33 @@ const years = currentYear > site.since ? `${site.since}–${currentYear}` : Stri
   display: flex;
   flex-wrap: wrap;
   gap: 4px 10px;
-  max-width: var(--max-width);
-  margin: 32px auto 0;
+  align-items: center;
+  margin-top: 32px;
   padding-top: 20px;
   font-size: 0.76rem;
   color: var(--text-muted);
   border-top: 1px dashed var(--border-subtle);
+}
+
+.site-footer__top {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin-left: auto;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.site-footer__top svg {
+  transition: transform 0.3s var(--ease-out-expo);
+}
+
+.site-footer__top:hover {
+  color: var(--accent);
+}
+
+.site-footer__top:hover svg {
+  transform: translateY(-3px);
 }
 
 .site-footer__meta a {
@@ -124,8 +170,7 @@ const years = currentYear > site.since ? `${site.since}–${currentYear}` : Stri
 
 @media (width <= 768px) {
   .site-footer {
-    /* 给右下角的音乐播放器留出位置 */
-    padding: 44px 20px calc(96px + env(safe-area-inset-bottom));
+    padding-top: 44px;
   }
 
   .site-footer__inner {
@@ -145,8 +190,8 @@ const years = currentYear > site.since ? `${site.since}–${currentYear}` : Stri
 }
 
 @media (width <= 480px) {
-  .site-footer {
-    padding-inline: 16px;
+  .site-footer__top {
+    margin-left: 0;
   }
 }
 </style>

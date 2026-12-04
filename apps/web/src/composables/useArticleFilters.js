@@ -1,7 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-export const PAGE_SIZE = 6
+export const PAGE_SIZE = 10
 const FILTER_KEYS = ['q', 'type', 'year', 'tag', 'series']
 
 const first = value => String((Array.isArray(value) ? value[0] : value) ?? '').trim()
