@@ -1,5 +1,5 @@
 <template>
-  <span class="type-badge" :class="type === '知识' ? 'type-badge--knowledge' : 'type-badge--essay'">{{ type }}</span>
+  <span class="type-badge" :class="{ 'type-badge--knowledge': type === '知识', 'type-badge--other': type === '其他' }">{{ type }}</span>
 </template>
 
 <script setup>
@@ -16,6 +16,8 @@ defineProps({ type: { type: String, required: true } })
   font-weight: 500;
   line-height: 1.6;
   white-space: nowrap;
+  color: var(--badge-essay-text);
+  background: var(--badge-essay-bg);
   border-radius: var(--radius-xs);
 }
 
@@ -24,8 +26,8 @@ defineProps({ type: { type: String, required: true } })
   background: var(--badge-knowledge-bg);
 }
 
-.type-badge--essay {
-  color: var(--badge-essay-text);
-  background: var(--badge-essay-bg);
+.type-badge--other {
+  color: var(--text-secondary);
+  background: var(--bg-surface-hover);
 }
 </style>

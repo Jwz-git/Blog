@@ -90,13 +90,14 @@ describe('writing studio helpers', () => {
 
   it('exports Markdown files that the content pipeline accepts', () => {
     const record = { status: 'draft', updatedAt: new Date(2026, 2, 3, 12).toISOString() }
-    const content = { ...repository.content, date: '2026-03-01', summary: '摘要：含 "引号"', body: '## 小节\n\n正文' }
+    const content = { ...repository.content, date: '2026-03-01', type: '其他', summary: '摘要：含 "引号"', body: '## 小节\n\n正文' }
     const parsed = parseArticle('test.md', articleSource(record, content), { assetExists: () => true })
     expect(parsed).toMatchObject({
       title: content.title,
       slug: content.slug,
       date: '2026-03-01',
       updated: '2026-03-03',
+      type: '其他',
       draft: true,
       summary: content.summary
     })

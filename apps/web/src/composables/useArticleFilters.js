@@ -1,5 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { articleTypes } from '../config/articleTypes.js'
 
 export const PAGE_SIZE = 10
 const FILTER_KEYS = ['q', 'type', 'year', 'tag', 'series']
@@ -37,8 +38,8 @@ export function pageItems(current, total) {
   return items
 }
 
-const facet = (articles, pick, compare) => {
-  const counts = new Map()
+const facet = (articles, pick, compare, initialValues = []) => {
+  const counts = new Map(initialValues.map(value => [value, 0]))
   for (const article of articles) {
     for (const value of [pick(article)].flat()) counts.set(value, (counts.get(value) || 0) + 1)
   }
@@ -90,7 +91,7 @@ export function useArticleFilters(articles) {
   const pages = computed(() => pageItems(page.value, totalPages.value))
   const goToPage = target => setQuery({ page: target > 1 ? String(target) : '' }, { keepPage: true })
 
-  const types = computed(() => facet(articles.value, article => article.type, byCountThenName))
+  const types = computed(() => facet(articles.value, article => article.type, byCountThenName, articleTypes))
   const years = computed(() =>
     facet(
       articles.value,

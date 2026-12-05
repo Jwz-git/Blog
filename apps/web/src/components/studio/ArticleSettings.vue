@@ -27,8 +27,7 @@
       <label class="field">
         <span>分类</span>
         <select v-model="form.type">
-          <option value="随笔">随笔</option>
-          <option value="知识">知识</option>
+          <option v-for="type in articleTypes" :key="type" :value="type">{{ type }}</option>
         </select>
       </label>
     </div>
@@ -108,6 +107,7 @@
 <script setup>
 import { computed } from 'vue'
 import AppIcon from '../AppIcon.vue'
+import { articleTypes } from '../../config/articleTypes.js'
 import { assetUrl } from '../../utils/assets.js'
 
 const props = defineProps({
