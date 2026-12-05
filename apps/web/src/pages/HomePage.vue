@@ -71,14 +71,7 @@
             :class="{ 'is-featured': index === 0 }"
           >
             <div class="recent-card__cover">
-              <img
-                v-if="article.cover"
-                :src="assetUrl(article.cover)"
-                alt=""
-                loading="lazy"
-                decoding="async"
-                :style="{ objectPosition: article.coverPosition || 'center' }"
-              />
+              <ArticleCoverImage v-if="article.cover" :article="article" />
               <span v-else class="recent-card__placeholder" aria-hidden="true">{{ article.title.slice(0, 1) }}</span>
               <span class="recent-card__index" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
               <span class="recent-card__type">{{ article.type }}</span>
@@ -135,6 +128,7 @@
 import { computed } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import SocialLinks from '../components/SocialLinks.vue'
+import ArticleCoverImage from '../components/article/ArticleCoverImage.vue'
 import { publishedArticles as articles } from '../composables/useManagedArticles.js'
 import { site } from '../config/site.js'
 import { assetUrl } from '../utils/assets.js'

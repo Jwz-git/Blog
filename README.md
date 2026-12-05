@@ -125,9 +125,9 @@ draft: false
 
 ### 写作台
 
-VPS 版的管理员可以在 `/write` 写文章：Markdown 实时预览、拖入或粘贴图片、草稿列表和垃圾箱。草稿保存在当前浏览器里（文字在 localStorage，图片在 IndexedDB），不会上传到服务器。
+VPS 版的管理员可以在 `/write` 写文章，实时预览 Markdown，拖入或粘贴图片，并管理草稿。草稿和本地发布的文章都保存在当前浏览器里（文字在 localStorage，图片在 IndexedDB）。点「本地发布」后，可以回首页或文章列表查看效果。
 
-写完后点「导出」得到一个 zip，在仓库根目录解压，它会放好 `content/articles/<标题>.md` 和用到的图片，提交并推送后文章就会随下一次部署上线。
+公开上线时，先点「本地发布」，再点「导出上线包」。将 ZIP 解压到仓库根目录，把 `content/articles/<标题>.md` 和引用的图片一起提交到 `main`。GitHub Actions 会自动构建并更新 Pages。VPS 版需要拉取提交并重新构建容器。「导出草稿」保留 `draft: true`，生产构建会跳过这类文章。
 
 ## 常用命令
 

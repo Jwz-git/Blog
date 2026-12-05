@@ -16,13 +16,13 @@
       <div class="studio-bar__actions">
         <span class="save-state" role="status" :class="{ 'is-dirty': dirty }">{{ message || status }}</span>
         <button v-if="canRevert" type="button" class="bar-btn" @click="confirmRevert">恢复仓库版本</button>
-        <button type="button" class="bar-btn" title="复制带 Front Matter 的完整 Markdown 文件" @click="copyMarkdown">
+        <button type="button" class="bar-btn" :title="exportTitle" @click="copyMarkdown">
           <AppIcon name="copy" :size="14" />
           复制 Markdown
         </button>
-        <button type="button" class="bar-btn" title="导出 Markdown 与图片，解压到仓库根目录即可" @click="exportPackage">
+        <button type="button" class="bar-btn" :title="exportTitle" @click="exportPackage">
           <AppIcon name="download" :size="14" />
-          导出
+          {{ current?.status === 'draft' ? '导出草稿' : '导出上线包' }}
         </button>
         <span class="studio-bar__divider" aria-hidden="true"></span>
         <button type="button" class="bar-btn" @click="create">
@@ -30,7 +30,15 @@
           新建
         </button>
         <button type="button" class="bar-btn" title="保存（Ctrl+S）" @click="saveNow">保存</button>
-        <button v-if="current?.status === 'draft'" type="button" class="bar-btn bar-btn--accent" @click="publishNow">发布</button>
+        <button
+          v-if="current?.status === 'draft'"
+          type="button"
+          class="bar-btn bar-btn--accent"
+          title="在当前浏览器发布，之后可导出上线包"
+          @click="publishNow"
+        >
+          本地发布
+        </button>
         <button v-else type="button" class="bar-btn" @click="unpublish">撤回为草稿</button>
       </div>
     </header>
@@ -228,6 +236,11 @@ watch(trashPreview, async value => {
 
 /* ---------- 保存、发布与导出 ---------- */
 const saveNow = () => save()
+const exportTitle = computed(() =>
+  current.value?.status === 'draft'
+    ? '草稿会被生产构建跳过，先本地发布即可导出上线包'
+    : '上线需要将文章和引用的图片一并提交到仓库'
+)
 
 function publishNow() {
   const problem = publish()

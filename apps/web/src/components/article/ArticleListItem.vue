@@ -23,13 +23,7 @@
     </div>
 
     <div v-if="article.cover" class="article-card-media">
-      <img
-        :src="assetUrl(article.cover)"
-        alt=""
-        loading="lazy"
-        decoding="async"
-        :style="{ objectPosition: article.coverPosition || 'center' }"
-      />
+      <ArticleCoverImage :article="article" />
     </div>
 
     <AppIcon class="article-card-arrow" name="arrow-up-right" :size="16" />
@@ -40,7 +34,7 @@
 import AppIcon from '../AppIcon.vue'
 import HighlightText from '../HighlightText.vue'
 import TypeBadge from '../TypeBadge.vue'
-import { assetUrl } from '../../utils/assets.js'
+import ArticleCoverImage from './ArticleCoverImage.vue'
 import { formatDate, readingInfo } from '../../utils/format.js'
 
 defineProps({

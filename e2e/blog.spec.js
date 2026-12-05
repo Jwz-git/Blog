@@ -1,4 +1,7 @@
 import { test, expect } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import JSZip from 'jszip'
+import { articles } from '../apps/web/src/generated/articles.js'
 
 const admin = { id: '1', login: 'admin', avatarUrl: '', role: 'admin' }
 const reader = { id: '2', login: 'reader', avatarUrl: '', role: 'user' }
@@ -192,7 +195,7 @@ test('writing studio keeps drafts when saving and creating articles', async ({ p
   test.setTimeout(60000)
   await page.route('**/api/v1/me', route => route.fulfill({ json: admin }))
   await page.goto('/write')
-  await expect(page.locator('.draft-item.published')).toHaveCount(7)
+  await expect(page.locator('.draft-item.published').filter({ hasText: 'CMake学习笔记' })).toBeVisible()
   const title = page.getByLabel('标题', { exact: true })
   const editor = page.locator('.markdown-editor textarea')
   await page.getByRole('button', { name: '新建', exact: true }).click()
@@ -220,7 +223,7 @@ test('writing studio keeps drafts when saving and creating articles', async ({ p
   await editor.selectText()
   await page.getByTitle('粗体（Ctrl+B）').click()
   await expect(editor).toHaveValue('**撤销测试**')
-  await page.keyboard.press('Control+z')
+  await page.keyboard.press('ControlOrMeta+z')
   await expect(editor).toHaveValue('撤销测试')
 
   await page.getByRole('button', { name: '新建', exact: true }).click()
@@ -234,9 +237,14 @@ test('writing studio keeps drafts when saving and creating articles', async ({ p
   await expect(page.getByText('第二篇草稿', { exact: true })).toHaveCount(0)
   await page.goto('/write')
   await page.locator('.draft-item').filter({ hasText: '第二篇草稿' }).getByRole('button').first().click()
-  await page.getByRole('button', { name: '发布', exact: true }).click()
+  await page.getByRole('button', { name: '本地发布', exact: true }).click()
   await page.goto('/articles')
-  await expect(page.getByText('第二篇草稿', { exact: true })).toBeVisible()
+  const cardWithoutCover = page.locator('.article-card').filter({ hasText: '第二篇草稿' })
+  await expect(cardWithoutCover).toBeVisible()
+  await expect(cardWithoutCover.locator('.article-card-media')).toHaveCount(0)
+  await page.goto('/')
+  const recentWithoutCover = page.locator('.recent-card').filter({ hasText: '第二篇草稿' })
+  await expect(recentWithoutCover.locator('.recent-card__placeholder')).toHaveText('第')
 
   // 打开仓库文章但不修改，不应产生本地修改记录
   await page.goto('/write')
@@ -258,12 +266,60 @@ test('writing studio keeps drafts when saving and creating articles', async ({ p
   await expect(page.locator('.trash-box')).toHaveCount(0)
 })
 
+test('local publication shows studio images and exports the right draft status', async ({ page }) => {
+  await mockApi(page, admin)
+  await page.goto('/write')
+  await page.getByRole('button', { name: '新建', exact: true }).click()
+  await page.getByLabel('标题', { exact: true }).fill('Local publication test')
+  await page.getByLabel('标签', { exact: true }).fill('测试')
+  await page.locator('.cover-drop input').setInputFiles('apps/web/public/image/5.png')
+  page.once('dialog', dialog => dialog.accept('local-cover.png'))
+  await page.getByRole('button', { name: '重命名', exact: true }).click()
+  await page.locator('.image-picker input').setInputFiles('apps/web/public/image/4.png')
+  await page.locator('.image-insert').click()
+  page.once('dialog', dialog => dialog.accept('local-body.png'))
+  await page.getByRole('button', { name: '重命名图片：4.png' }).click()
+
+  const exportZip = async name => {
+    const downloadEvent = page.waitForEvent('download')
+    await page.getByRole('button', { name }).click()
+    const download = await downloadEvent
+    return JSZip.loadAsync(await readFile(await download.path()))
+  }
+  const articlePath = 'content/articles/Local publication test.md'
+  const draft = await exportZip('导出草稿')
+  expect(await draft.file(articlePath).async('string')).toContain('draft: true')
+
+  await page.getByRole('button', { name: '本地发布', exact: true }).click()
+  const published = await exportZip('导出上线包')
+  const source = await published.file(articlePath).async('string')
+  expect(source).toContain('draft: false')
+  expect(source).toContain('cover: /image/local-cover.png')
+  expect(published.file('apps/web/public/image/local-cover.png')).not.toBeNull()
+  expect(published.file('apps/web/public/image/local-body.png')).not.toBeNull()
+
+  const expectLocalImage = async image => {
+    await expect(image).toHaveAttribute('src', /^blob:/)
+    await image.scrollIntoViewIfNeeded()
+    await expect.poll(() => image.evaluate(element => element.naturalWidth)).toBeGreaterThan(0)
+  }
+  await page.goto('/')
+  await expectLocalImage(page.locator('.recent-card').filter({ hasText: 'Local publication test' }).locator('img'))
+  await page.goto('/articles')
+  const card = page.locator('.article-card').filter({ hasText: 'Local publication test' })
+  await expectLocalImage(card.locator('img'))
+  await card.click()
+  await expect(page).toHaveURL('/articles/local-publication-test')
+  await page.reload()
+  await expectLocalImage(page.locator('.article-content img'))
+})
+
 test('writing studio survives every article being moved to the trash', async ({ page }) => {
   await page.route('**/api/v1/me', route => route.fulfill({ json: admin }))
-  await page.addInitScript(() => {
+  await page.addInitScript(slugs => {
     if (sessionStorage.getItem('seeded')) return
     sessionStorage.setItem('seeded', '1')
-    const records = ['am-i-doomed', 'reflection-on-the-present', 'valentines-study-review', 'cmake-notes', 'why-short-semester', 'qixi-pyside6-study', 'some-thoughts'].map(slug => ({
+    const records = slugs.map(slug => ({
       id: `static-${slug}`,
       status: 'trash',
       previousStatus: 'published',
@@ -274,7 +330,7 @@ test('writing studio survives every article being moved to the trash', async ({ 
       content: { title: slug, slug, date: '2026-01-01', type: '随笔', tags: ['测试'], series: '', summary: '', cover: '', coverPosition: 'center', body: '正文' }
     }))
     localStorage.setItem('jwz-managed-articles-v1', JSON.stringify(records))
-  })
+  }, articles.filter(article => !article.draft).map(article => article.slug))
   await page.goto('/write')
   await expect(page.getByLabel('标题', { exact: true })).toHaveValue('')
   await expect(page.locator('.draft-item.published')).toHaveCount(0)

@@ -168,7 +168,7 @@ export function useStudio() {
     record.content.date = localDate()
     form.date = record.content.date
     persist()
-    notice.value = '已发布'
+    notice.value = '已在当前浏览器发布'
     return ''
   }
 

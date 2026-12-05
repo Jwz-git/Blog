@@ -87,6 +87,7 @@ import ArticleActions from '../components/article/ArticleActions.vue'
 import ArticlePager from '../components/article/ArticlePager.vue'
 import RelatedArticles from '../components/article/RelatedArticles.vue'
 import CommentSection from '../components/comments/CommentSection.vue'
+import { useArticleImages } from '../composables/useArticleImages.js'
 import { publishedArticles } from '../composables/useManagedArticles.js'
 import { useMarkdown } from '../composables/useMarkdown.js'
 import { useReadingProgress } from '../composables/useReadingProgress.js'
@@ -120,7 +121,7 @@ const related = computed(() => {
     .map(entry => entry.item)
 })
 
-const rendered = useMarkdown(() => article.value?.markdown)
+const rendered = useMarkdown(() => article.value?.markdown, useArticleImages(article))
 const headings = computed(() => rendered.value.headings)
 // 只有一两个小标题时目录意义不大，改用顶部进度条
 const hasToc = computed(() => headings.value.length >= 2)
