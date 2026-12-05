@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://jwz-git.github.io/Blog/</loc><lastmod>2026-02-28</lastmod></url>
-  <url><loc>https://jwz-git.github.io/Blog/articles</loc><lastmod>2026-02-28</lastmod></url>
+  <url><loc>https://jwz-git.github.io/Blog/</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://jwz-git.github.io/Blog/articles</loc><lastmod>2026-12-05</lastmod></url>
   <url><loc>https://jwz-git.github.io/Blog/friendlink</loc></url>
   <url><loc>https://jwz-git.github.io/Blog/about</loc></url>
+  <url><loc>https://jwz-git.github.io/Blog/articles/some-summary</loc><lastmod>2026-12-05</lastmod></url>
   <url><loc>https://jwz-git.github.io/Blog/articles/am-i-doomed</loc><lastmod>2026-02-28</lastmod></url>
   <url><loc>https://jwz-git.github.io/Blog/articles/reflection-on-the-present</loc><lastmod>2026-02-26</lastmod></url>
   <url><loc>https://jwz-git.github.io/Blog/articles/valentines-study-review</loc><lastmod>2026-02-17</lastmod></url>
