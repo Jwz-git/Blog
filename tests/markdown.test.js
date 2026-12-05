@@ -35,11 +35,22 @@ describe('markdown renderer', () => {
     expect(html).toContain('<code class="language-js">')
   })
 
-  it('treats four-space indented lines as normal text, not code', () => {
-    const { html } = renderMarkdown('---\n    唉，还是继续做 Go 项目吧\n\n- 列表\n\n      列表里的缩进段落')
-    expect(html).toContain('<hr>')
-    expect(html).toContain('<p>唉，还是继续做 Go 项目吧</p>')
-    expect(html).toContain('列表里的缩进段落')
+  it('renders four leading spaces as a first-line indent instead of a code block', () => {
+    const indent = '\u2003\u2003'
+    expect(renderMarkdown('---\n    唉，还是继续做 Go 项目吧').html).toBe(`<hr>\n<p>${indent}唉，还是继续做 Go 项目吧</p>\n`)
+    expect(renderMarkdown('    第一行\n    第二行\n不缩进').html).toBe(`<p>${indent}第一行<br>\n${indent}第二行<br>\n不缩进</p>\n`)
+    expect(renderMarkdown('\t用 Tab 缩进').html).toBe(`<p>${indent}用 Tab 缩进</p>\n`)
+    expect(renderMarkdown('  两个空格不算').html).toBe('<p>两个空格不算</p>\n')
+    expect(renderMarkdown('    **加粗**开头').html).toBe(`<p>${indent}<strong>加粗</strong>开头</p>\n`)
+    // 与旧的 &emsp;&emsp; 写法渲染结果相同
+    expect(renderMarkdown('    正文').html).toBe(renderMarkdown('&emsp;&emsp;正文').html)
+  })
+
+  it('leaves indentation inside lists and quotes alone', () => {
+    const { html } = renderMarkdown('- 列表\n\n      列表里的段落\n\n> 引用\n>     引用里的缩进')
+    expect(html).toContain('<p>列表里的段落</p>')
+    expect(html).toContain('引用里的缩进</p>')
+    expect(html).not.toContain('\u2003')
     expect(html).not.toContain('code-block')
   })
 

@@ -1,7 +1,8 @@
 /**
  * 文章页与写作页共用的 Markdown 渲染器。
  *
- * - 代码块：highlight.js 高亮，并输出带语言标签和「复制」按钮的外框；只认 ``` 围栏，缩进不算代码
+ * - 代码块：highlight.js 高亮，并输出带语言标签和「复制」按钮的外框；只认 ``` 围栏
+ * - 首行缩进：行首四个空格（或 Tab）渲染为两个全角空格，不当作缩进代码块
  * - 删除线：兼容中文标点（CommonMark 的定界规则会让「一~~（…）~~。」失效）
  * - 标题：自动生成可分享的锚点 id，并收集目录
  * - 公式：只有正文里出现 $ 时才按需加载 KaTeX
@@ -134,6 +135,33 @@ function headingAnchors(md) {
   })
 }
 
+/** 首行缩进：两个全角空格（U+2003），与手写 &emsp;&emsp; 的效果相同。 */
+const FIRST_LINE_INDENT = '  '
+
+/**
+ * 行首四个空格（或一个 Tab）表示首行缩进，而不是 CommonMark 的缩进代码块。
+ * 只处理顶层段落，列表、引用里的缩进仍按原有含义理解。
+ * markdown-it 会去掉段落每行开头的空白，所以按源码逐行判断，再补上全角空格。
+ */
+function firstLineIndent(md) {
+  md.core.ruler.after('block', 'first_line_indent', state => {
+    const lines = state.src.split('\n')
+    const tokens = state.tokens
+    for (let i = 1; i < tokens.length; i++) {
+      const open = tokens[i - 1]
+      const inline = tokens[i]
+      if (open.type !== 'paragraph_open' || open.level !== 0 || inline.type !== 'inline' || !open.map) continue
+      const [start] = open.map
+      inline.content = inline.content
+        .split('\n')
+        .map((text, offset) =>
+          /^(?: {4}| {0,3}\t)/.test(lines[start + offset] || '') ? FIRST_LINE_INDENT + text.trimStart() : text
+        )
+        .join('\n')
+    }
+  })
+}
+
 /** 「- [ ] 待办」「- [x] 已完成」渲染为只读复选框。 */
 function taskLists(md) {
   md.core.ruler.after('inline', 'task_lists', state => {
@@ -157,9 +185,9 @@ function taskLists(md) {
 
 function createRenderer(mathPlugin) {
   const md = new MarkdownIt({ html: true, breaks: true, linkify: false, typographer: false })
-  // 不把「行首四个空格」当作代码块：中文写作常用缩进排版，代码一律用 ``` 围起来
+  // 「行首四个空格」是首行缩进，不是代码块：代码一律用 ``` 围起来
   md.disable('code')
-  md.use(cjkStrikethrough).use(headingAnchors).use(taskLists)
+  md.use(firstLineIndent).use(cjkStrikethrough).use(headingAnchors).use(taskLists)
   if (mathPlugin) md.use(mathPlugin, { throwOnError: false })
 
   md.renderer.rules.fence = (tokens, idx) => {
