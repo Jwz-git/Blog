@@ -1,7 +1,7 @@
 /**
  * 文章页与写作页共用的 Markdown 渲染器。
  *
- * - 代码块：highlight.js 高亮，并输出带语言标签和「复制」按钮的外框
+ * - 代码块：highlight.js 高亮，并输出带语言标签和「复制」按钮的外框；只认 ``` 围栏，缩进不算代码
  * - 删除线：兼容中文标点（CommonMark 的定界规则会让「一~~（…）~~。」失效）
  * - 标题：自动生成可分享的锚点 id，并收集目录
  * - 公式：只有正文里出现 $ 时才按需加载 KaTeX
@@ -43,19 +43,19 @@ const COPY_ICON =
 const DONE_ICON =
   '<svg class="icon-done" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>'
 
-function highlightCode(code, lang, { autodetect = true } = {}) {
+function highlightCode(code, lang) {
   if (lang && hljs.getLanguage(lang)) {
     return { html: hljs.highlight(code, { language: lang, ignoreIllegals: true }).value, language: lang }
   }
-  if (autodetect && !lang) {
+  if (!lang) {
     const result = hljs.highlightAuto(code, AUTO_DETECT)
     if (result.language) return { html: result.value, language: result.language }
   }
   return { html: escapeHtml(code), language: '' }
 }
 
-function renderCodeBlock(code, lang, options) {
-  const { html, language } = highlightCode(code, lang, options)
+function renderCodeBlock(code, lang) {
+  const { html, language } = highlightCode(code, lang)
   const label = lang || 'code'
   const codeClass = language ? ` class="language-${escapeHtml(language)}"` : ''
   return (
@@ -157,6 +157,8 @@ function taskLists(md) {
 
 function createRenderer(mathPlugin) {
   const md = new MarkdownIt({ html: true, breaks: true, linkify: false, typographer: false })
+  // 不把「行首四个空格」当作代码块：中文写作常用缩进排版，代码一律用 ``` 围起来
+  md.disable('code')
   md.use(cjkStrikethrough).use(headingAnchors).use(taskLists)
   if (mathPlugin) md.use(mathPlugin, { throwOnError: false })
 
@@ -165,7 +167,6 @@ function createRenderer(mathPlugin) {
     const lang = md.utils.unescapeAll(token.info || '').trim().split(/\s+/)[0].toLowerCase()
     return renderCodeBlock(token.content, lang)
   }
-  md.renderer.rules.code_block = (tokens, idx) => renderCodeBlock(tokens[idx].content, '', { autodetect: false })
 
   md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
     const token = tokens[idx]

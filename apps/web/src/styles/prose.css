@@ -301,21 +301,10 @@
 
 /* 分隔线：居中的三个点 */
 .article-content hr {
-  height: auto;
+  height: 0;
   margin: 2.4em 0;
-  overflow: visible;
-  text-align: center;
-  background: none;
   border: none;
-}
-
-.article-content hr::before {
-  font: 1rem/1 var(--font-serif);
-  color: var(--accent);
-  /* 字间距会加在最后一个点后面，左侧补上同样的距离保持居中 */
-  padding-left: 1.2em;
-  letter-spacing: 1.2em;
-  content: '· · ·';
+  border-top: 1px solid var(--border-primary);
 }
 
 /* Images */

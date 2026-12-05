@@ -35,6 +35,14 @@ describe('markdown renderer', () => {
     expect(html).toContain('<code class="language-js">')
   })
 
+  it('treats four-space indented lines as normal text, not code', () => {
+    const { html } = renderMarkdown('---\n    唉，还是继续做 Go 项目吧\n\n- 列表\n\n      列表里的缩进段落')
+    expect(html).toContain('<hr>')
+    expect(html).toContain('<p>唉，还是继续做 Go 项目吧</p>')
+    expect(html).toContain('列表里的缩进段落')
+    expect(html).not.toContain('code-block')
+  })
+
   it('detects CMake in unlabeled code blocks', () => {
     const { html } = renderMarkdown('```\ncmake_minimum_required(VERSION 3.15)\nproject(Demo VERSION 1.0 LANGUAGES CXX)\nadd_executable(Demo main.cpp)\n```')
     expect(html).toContain('class="language-cmake"')
