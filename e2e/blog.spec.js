@@ -345,6 +345,23 @@ test('writing studio survives every article being moved to the trash', async ({ 
   await expect(page.locator('.draft-item.published')).toHaveCount(0)
 })
 
+/** 写作台图片异步写入 IndexedDB；刷新前等它真正写完，免得刷新打断还没提交的事务。 */
+const storedImageNames = page =>
+  page.evaluate(
+    () =>
+      new Promise(resolve => {
+        const request = indexedDB.open('jwz-studio')
+        request.onsuccess = () => {
+          const db = request.result
+          if (!db.objectStoreNames.contains('images')) return resolve([])
+          const all = db.transaction('images').objectStore('images').getAll()
+          all.onsuccess = () => resolve(all.result.map(entry => entry.name).sort())
+          all.onerror = () => resolve([])
+        }
+        request.onerror = () => resolve([])
+      })
+  )
+
 test('writing studio keeps added images after a reload', async ({ page }) => {
   await page.route('**/api/v1/me', route => route.fulfill({ json: admin }))
   await page.goto('/write')
@@ -355,6 +372,7 @@ test('writing studio keeps added images after a reload', async ({ page }) => {
   await page.locator('.cover-drop input').setInputFiles('apps/web/public/image/5.png')
   await page.keyboard.press('Control+s')
   await expect(page.getByText('已保存', { exact: true })).toBeVisible()
+  await expect.poll(() => storedImageNames(page)).toEqual(['4.png', '5.png'])
 
   await page.reload()
   await expect(page.getByLabel('标题', { exact: true })).toHaveValue('图片保存测试')
@@ -366,6 +384,7 @@ test('writing studio keeps added images after a reload', async ({ page }) => {
   // 删除的图片刷新后不会再出现
   await page.getByRole('button', { name: '删除图片：4.png' }).click()
   await page.keyboard.press('Control+s')
+  await expect.poll(() => storedImageNames(page)).toEqual(['5.png'])
   await page.reload()
   await expect(page.getByLabel('标题', { exact: true })).toHaveValue('图片保存测试')
   await expect(page.locator('.cover-file')).toContainText('5.png')
