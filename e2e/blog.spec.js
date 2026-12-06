@@ -393,20 +393,21 @@ test('writing studio survives every article being moved to the trash', async ({ 
 })
 
 /** 写作台图片异步写入 IndexedDB；刷新前等它真正写完，免得刷新打断还没提交的事务。 */
-const storedImageNames = page =>
+const storedImageNames = (page, field = 'name') =>
   page.evaluate(
-    () =>
+    key =>
       new Promise(resolve => {
         const request = indexedDB.open('jwz-studio')
         request.onsuccess = () => {
           const db = request.result
           if (!db.objectStoreNames.contains('images')) return resolve([])
           const all = db.transaction('images').objectStore('images').getAll()
-          all.onsuccess = () => resolve(all.result.map(entry => entry.name).sort())
+          all.onsuccess = () => resolve(all.result.map(entry => entry[key]).sort())
           all.onerror = () => resolve([])
         }
         request.onerror = () => resolve([])
-      })
+      }),
+    field
   )
 
 test('writing studio keeps added images after a reload', async ({ page }) => {
@@ -437,6 +438,98 @@ test('writing studio keeps added images after a reload', async ({ page }) => {
   await expect(page.getByLabel('标题', { exact: true })).toHaveValue('图片保存测试')
   await expect(page.locator('.cover-file')).toContainText('5.png')
   await expect(page.locator('.image-item')).toHaveCount(0)
+})
+
+/** 写作台里写好、导出后已经放进仓库的文章：浏览器里还留着当时的本地记录。 */
+function leftoverRecord(article, { content = {}, ...record } = {}) {
+  const time = new Date().toISOString()
+  return {
+    id: `local-${article.slug}`,
+    status: 'published',
+    draftOrder: 0,
+    createdAt: time,
+    publishedAt: time,
+    updatedAt: time,
+    ...record,
+    content: {
+      title: article.title,
+      slug: article.slug,
+      date: article.date,
+      type: article.type,
+      tags: article.tags,
+      series: article.series || '',
+      summary: '',
+      cover: article.cover,
+      coverPosition: article.coverPosition,
+      body: article.markdown.trim(),
+      ...content
+    }
+  }
+}
+
+const studioEntry = (page, title) =>
+  page.locator('.draft-list .draft-item').filter({ has: page.getByText(title, { exact: true }) })
+
+test('studio articles that reach the repository are listed once', async ({ page }) => {
+  await mockApi(page, admin)
+  const [sameSlug, renamed] = articles.filter(article => !article.draft)
+  // 第二篇导出后在仓库里改了 slug
+  const leftovers = [leftoverRecord(sameSlug), leftoverRecord(renamed, { content: { slug: 'post-20261205-ab12' } })]
+  await page.addInitScript(records => {
+    if (sessionStorage.getItem('seeded')) return
+    sessionStorage.setItem('seeded', '1')
+    localStorage.setItem('jwz-managed-articles-v1', JSON.stringify(records))
+  }, leftovers)
+
+  await page.goto('/')
+  for (const article of [sameSlug, renamed]) {
+    await expect(page.locator('.recent').getByRole('heading', { name: article.title, exact: true })).toHaveCount(1)
+  }
+  await page.goto('/write')
+  for (const article of [sameSlug, renamed]) await expect(studioEntry(page, article.title)).toHaveCount(1)
+  // 浏览器里留下的本地记录已经清掉
+  expect(await page.evaluate(() => localStorage.getItem('jwz-managed-articles-v1'))).toBeNull()
+})
+
+test('studio edits made after an export stay as local changes with their images', async ({ page }) => {
+  await mockApi(page, admin)
+  const article = articles.filter(item => !item.draft)[2]
+  const record = leftoverRecord(article, {
+    exported: { hash: 'before-the-edit', base: '' },
+    content: { body: `${article.markdown.trim()}\n\n![](/image/after-export.png)` }
+  })
+  await page.goto('/')
+  await page.evaluate(async seed => {
+    localStorage.setItem('jwz-managed-articles-v1', JSON.stringify([seed]))
+    const blob = await (await fetch('/image/4.png')).blob()
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.open('jwz-studio', 1)
+      request.onupgradeneeded = () =>
+        request.result.createObjectStore('images', { keyPath: 'id' }).createIndex('recordId', 'recordId')
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        const db = request.result
+        const transaction = db.transaction('images', 'readwrite')
+        const entry = { id: 'seed-image', recordId: seed.id, kind: 'body', name: 'after-export.png', blob, addedAt: Date.now() }
+        transaction.objectStore('images').put(entry)
+        transaction.oncomplete = () => resolve(db.close())
+        transaction.onerror = () => reject(transaction.error)
+      }
+    })
+  }, record)
+
+  await page.goto('/write')
+  const entry = studioEntry(page, article.title)
+  await expect(entry).toHaveCount(1)
+  await expect(entry).toContainText('本地修改')
+  await entry.locator('.draft-open').click()
+  await expect(page.locator('.doc-status')).toHaveText('本地修改')
+  await openSettings(page)
+  await expect(page.locator('.image-item')).toContainText('after-export.png')
+  await expect.poll(() => storedImageNames(page, 'recordId')).toEqual([`static-${article.slug}`])
+  // 随时可以丢掉本地修改，换回仓库版本
+  await page.getByRole('button', { name: '更多操作' }).click()
+  await expect(page.getByRole('menuitem', { name: '恢复仓库版本' })).toBeVisible()
 })
 
 test('a GitHub login that did not finish shows a hint and cleans up the address', async ({ page }) => {

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { matchesArticle, pageItems, searchTerms } from '../apps/web/src/composables/useArticleFilters.js'
-import { mergeRecords, recordsToStore, sameContent, staticRecordOf } from '../apps/web/src/composables/useManagedArticles.js'
+import {
+  exportStamp,
+  mergeRecords,
+  recordsToStore,
+  sameContent,
+  staticRecordOf
+} from '../apps/web/src/composables/useManagedArticles.js'
 import { normalizeImageName, parseTags } from '../apps/web/src/composables/useStudio.js'
 import { articleSource, localDate, slugify } from '../apps/web/src/utils/articleFile.js'
 import { parseArticle } from '../packages/content/src/articles.ts'
@@ -68,6 +74,98 @@ describe('managed articles', () => {
     ])
     expect(recordsToStore(merged)).toHaveLength(2)
     expect(recordsToStore([repository])).toEqual([])
+  })
+})
+
+describe('articles exported from the studio', () => {
+  // 写作台里新建、并在当前浏览器发布过的文章
+  const local = {
+    id: 'local-1',
+    status: 'published',
+    createdAt: '2026-12-05T08:00:00.000Z',
+    publishedAt: '2026-12-05T08:00:00.000Z',
+    updatedAt: '2026-12-05T08:00:00.000Z',
+    content: {
+      title: '归一化',
+      slug: 'normalization',
+      date: '2026-12-05',
+      type: '知识',
+      tags: ['AI'],
+      series: '科研',
+      summary: '',
+      cover: '',
+      coverPosition: 'center',
+      body: '# 含义\n归一化就是把数据缩放到统一的尺度上。'
+    }
+  }
+  // 导出的文件放进仓库、重新构建之后得到的文章
+  const deployed = (changes = {}) =>
+    staticRecordOf({
+      ...parseArticle('归一化.md', articleSource(local, local.content), { assetExists: () => true }),
+      ...changes
+    })
+  const exported = { ...local, exported: exportStamp(local) }
+
+  it('hands the article over to the repository copy once it is deployed', () => {
+    expect(mergeRecords([local], [repository, deployed()])).toEqual([repository, deployed()])
+    expect(mergeRecords([exported], [deployed()])).toEqual([deployed()])
+  })
+
+  it('follows edits made in the repository after the export', () => {
+    const edited = deployed({ summary: '在仓库里补上的摘要' })
+    expect(mergeRecords([exported], [edited])).toEqual([edited])
+    // 以前导出的记录没有导出标记：正文和仓库一致时同样以仓库为准
+    expect(mergeRecords([local], [edited])).toEqual([edited])
+  })
+
+  it('keeps edits made in the studio after the export as a local change', () => {
+    const rewritten = {
+      ...exported,
+      updatedAt: '2026-12-06T09:00:00.000Z',
+      content: { ...local.content, body: '导出之后又改过的正文' }
+    }
+    const moved = []
+    const merged = mergeRecords([rewritten], [deployed()], { onAdopt: (from, to) => moved.push([from, to]) })
+    expect(merged).toHaveLength(1)
+    expect(merged[0]).toMatchObject({ id: 'static-normalization', status: 'published', modified: true })
+    expect(merged[0].content.body).toBe('导出之后又改过的正文')
+    expect(moved).toEqual([['local-1', 'static-normalization']])
+  })
+
+  it('recognizes the article when its slug was changed in the repository', () => {
+    const renamed = deployed({ slug: 'normalization-notes' })
+    expect(mergeRecords([local], [renamed])).toEqual([renamed])
+    const retitled = deployed({ slug: 'normalization-notes', title: '归一化笔记' })
+    expect(mergeRecords([local], [repository, retitled])).toEqual([repository, retitled])
+  })
+
+  it('leaves drafts that were never published or exported alone', () => {
+    // 新草稿和仓库文章撞了 slug：写作台会提示重复，但不能因此把它当成仓库里那篇
+    const draft = { ...local, id: 'local-2', status: 'draft', content: { ...local.content, body: '另一篇草稿' } }
+    expect(mergeRecords([draft], [deployed()])).toEqual([deployed(), draft])
+  })
+
+  it('respects what was already done to the repository copy in the studio', () => {
+    // 看到两篇时把仓库那篇移进了垃圾箱：保持原样，不能两篇都消失
+    const trashed = { ...deployed(), status: 'trash', previousStatus: 'published', modified: true }
+    expect(mergeRecords([trashed, local], [deployed()])).toEqual([trashed, local])
+  })
+
+  it('drops a local edit of a repository article once the exported version is deployed', () => {
+    const edited = {
+      ...repository,
+      modified: true,
+      updatedAt: '2026-03-01T10:00:00.000Z',
+      content: { ...repository.content, body: '改过的正文' }
+    }
+    const stamped = { ...edited, exported: exportStamp(edited, repository) }
+    // 还没放进仓库：保留本地修改
+    expect(mergeRecords([stamped], [repository])[0].content.body).toBe('改过的正文')
+    // 放进仓库后又在仓库里改了几个字：以仓库为准
+    const polished = { ...repository, content: { ...repository.content, body: '改过的正文，又润色了一下' } }
+    expect(mergeRecords([stamped], [polished])).toEqual([polished])
+    // 没有导出过的本地修改一直保留
+    expect(mergeRecords([edited], [polished])[0].content.body).toBe('改过的正文')
   })
 })
 

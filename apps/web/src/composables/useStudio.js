@@ -6,6 +6,7 @@
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import {
   createManagedArticle,
+  exportStamp,
   isStaticRecord,
   managedArticleRecords as records,
   persistManagedArticles as persist,
@@ -170,6 +171,22 @@ export function useStudio() {
     persist()
     notice.value = '已在当前浏览器发布'
     return ''
+  }
+
+  /** 导出（或复制 Markdown）之前：检查标题和 slug，并保存当前修改，导出的就是保存下来的这一版。 */
+  function prepareExport() {
+    const problem = validate()
+    if (problem) return problem
+    save()
+    return ''
+  }
+
+  /** 记下导出的版本。文章放进仓库、重新部署以后，本地这份据此交给仓库版本，不会出现两篇。 */
+  function markExported() {
+    const record = current.value
+    if (!record) return
+    record.exported = exportStamp(record)
+    persist()
   }
 
   function unpublish() {
@@ -428,6 +445,8 @@ export function useStudio() {
     open,
     create,
     publish,
+    prepareExport,
+    markExported,
     unpublish,
     revertToRepository,
     commitBeforeLeave,

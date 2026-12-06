@@ -248,7 +248,6 @@ const {
   current,
   form,
   tagsText,
-  content,
   dirty,
   status,
   slugError,
@@ -261,6 +260,8 @@ const {
   open,
   create,
   publish,
+  prepareExport,
+  markExported,
   unpublish,
   revertToRepository,
   commitBeforeLeave,
@@ -438,18 +439,27 @@ function confirmRevert() {
   if (confirm('放弃本地修改，恢复为仓库中的版本？')) revertToRepository()
 }
 
+/** 导出前先检查并保存；有问题时打开文章设置并提示。 */
+function readyToExport() {
+  const problem = prepareExport()
+  if (!problem) return true
+  openSettings()
+  alert(problem)
+  return false
+}
+
 async function copyMarkdown() {
-  const copied = await copyText(articleSource(current.value, content.value))
+  if (!readyToExport()) return
+  const copied = await copyText(articleSource(current.value, current.value.content))
+  if (copied) markExported()
   flash(copied ? 'Markdown 已复制' : '复制失败')
 }
 
 async function exportPackage() {
-  if (!form.title.trim()) {
-    alert('请先填写标题再导出')
-    return
-  }
+  if (!readyToExport()) return
   try {
-    const { images: count } = await downloadArticlePackage(current.value, content.value, imageFiles.value)
+    const { images: count } = await downloadArticlePackage(current.value, current.value.content, imageFiles.value)
+    markExported()
     flash(count ? `已导出（含 ${count} 张图片）` : '已导出')
   } catch (error) {
     console.error(error)

@@ -73,6 +73,17 @@ export const deleteImage = id => withStore('readwrite', store => store.delete(id
 export const deleteImagesOf = recordId =>
   withStore('readwrite', store => deleteWhere(store.index('recordId'), recordId))
 
+/** 文章记录换了 id（写作台新建的文章并入仓库里的同一篇）时，把它的图片一起移过去。 */
+export const moveImages = (fromId, toId) =>
+  withStore('readwrite', store => {
+    store.index('recordId').openCursor(IDBKeyRange.only(fromId)).onsuccess = event => {
+      const cursor = event.target.result
+      if (!cursor) return
+      cursor.update({ ...cursor.value, recordId: toId })
+      cursor.continue()
+    }
+  })
+
 /** 删除不属于任何现存文章记录的图片（例如文章已被永久删除，或浏览器数据被部分清理）。 */
 export const pruneImages = recordIds =>
   withStore('readwrite', store => deleteWhere(store, null, entry => !recordIds.has(entry.recordId)))
