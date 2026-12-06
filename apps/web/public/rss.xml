@@ -8,6 +8,14 @@
     <atom:link href="https://jwz-git.github.io/Blog/rss.xml" rel="self" type="application/rss+xml"/>
     <lastBuildDate>Sat, 05 Dec 2026 00:00:00 GMT</lastBuildDate>
     <item>
+      <title>归一化</title>
+      <link>https://jwz-git.github.io/Blog/articles/normalization</link>
+      <guid isPermaLink="true">https://jwz-git.github.io/Blog/articles/normalization</guid>
+      <pubDate>Sat, 05 Dec 2026 00:00:00 GMT</pubDate>
+      <category>AI</category>
+      <description>概述归一化的含义、意义、BatchNorm/LayerNorm等类型及使用场景。</description>
+    </item>
+    <item>
       <title>一些总结</title>
       <link>https://jwz-git.github.io/Blog/articles/some-summary</link>
       <guid isPermaLink="true">https://jwz-git.github.io/Blog/articles/some-summary</guid>
