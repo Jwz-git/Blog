@@ -1,9 +1,14 @@
-/* ==================== 文章正文排版 ==================== */
+/*
+ * ==================== 文章正文排版 ====================
+ * 文章页、写作台阅读视图共用。尺寸都用 em，跟随 .article-content 的字号整体缩放。
+ * 正文 17px、行高 1.9，一行约 40 个汉字；段落之间留出明显的段距。
+ */
 .article-content {
   font-family: var(--font-sans);
-  font-size: 1rem;
-  line-height: 1.85;
-  color: var(--text-secondary);
+  font-size: 1.0625rem;
+  line-height: 1.9;
+  color: var(--text-body);
+  letter-spacing: 0.01em;
   overflow-wrap: break-word;
 }
 
@@ -15,62 +20,46 @@
   margin-bottom: 0;
 }
 
-/* Headings */
+/* 标题：只靠字号和留白区分层级，不加装饰 */
 .article-content :is(h1, h2, h3, h4, h5, h6) {
-  scroll-margin-top: calc(var(--nav-height) + 20px);
+  scroll-margin-top: calc(var(--nav-height) + 24px);
+  line-height: 1.45;
   color: var(--text-primary);
+  letter-spacing: 0;
 }
 
 .article-content h1 {
-  margin: 2.4em 0 1em;
-  padding-bottom: 0.4em;
-  font-size: 1.8rem;
-  border-bottom: 1px solid var(--border-subtle);
+  margin: 2.1em 0 0.75em;
+  font-size: 1.55em;
 }
 
-/* 二级标题左侧一道金色竖条，比整行底线更轻 */
 .article-content h2 {
-  position: relative;
-  margin: 2em 0 0.8em;
-  padding-left: 0.8em;
-  font-size: 1.5rem;
-}
-
-.article-content h2::before {
-  position: absolute;
-  top: 0.22em;
-  bottom: 0.22em;
-  left: 0;
-  width: 4px;
-  content: '';
-  background: linear-gradient(to bottom, var(--accent), color-mix(in srgb, var(--accent) 25%, transparent));
-  border-radius: 2px;
+  margin: 1.9em 0 0.7em;
+  font-size: 1.35em;
 }
 
 .article-content h3 {
-  margin: 1.8em 0 0.6em;
-  font-size: 1.25rem;
+  margin: 1.7em 0 0.6em;
+  font-size: 1.16em;
 }
 
 .article-content h4 {
   margin: 1.5em 0 0.5em;
-  font-size: 1.1rem;
+  font-size: 1.04em;
 }
 
-.article-content h5 {
-  margin: 1.2em 0 0.4em;
-  font-size: 1rem;
+.article-content :is(h5, h6) {
+  margin: 1.4em 0 0.4em;
+  font-size: 1em;
 }
 
 .article-content h6 {
-  margin: 1em 0 0.4em;
-  font-size: 0.95rem;
   color: var(--text-secondary);
 }
 
 .article-content p {
-  margin-bottom: 1.2em;
-  line-height: 1.85;
+  margin: 0 0 1em;
+  color: inherit;
 }
 
 .article-content a {
@@ -111,48 +100,46 @@
   border-radius: 3px;
 }
 
-/* Blockquote */
+/* 引用：一道竖线，文字稍淡 */
 .article-content blockquote {
-  margin: 1.5em 0;
-  padding: 0.9em 1.3em;
+  margin: 1.4em 0;
+  padding: 0.1em 0 0.1em 1.1em;
   color: var(--text-secondary);
-  background: linear-gradient(90deg, var(--accent-muted), var(--bg-surface) 55%);
-  border-left: 3px solid var(--accent);
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  border-left: 3px solid var(--quote-border);
 }
 
 .article-content blockquote > :last-child {
   margin-bottom: 0;
 }
 
-/* Inline code */
+/* 行内代码 */
 .article-content :not(pre) > code {
-  padding: 0.15em 0.45em;
+  padding: 0.12em 0.4em;
   font-family: var(--font-mono);
-  font-size: 0.88em;
+  font-size: 0.86em;
   color: var(--inline-code-text);
   background: var(--inline-code-bg);
-  border: 1px solid var(--inline-code-border);
   border-radius: var(--radius-xs);
 }
 
-/* Code blocks：markdown 渲染器输出 .code-block > .code-block__bar + pre */
+/* 代码块：markdown 渲染器输出 .code-block > .code-block__bar + pre */
 .article-content .code-block {
   margin: 1.5em 0;
   overflow: hidden;
+  font-size: 1rem;
+  line-height: 1.7;
+  letter-spacing: 0;
   background: var(--code-bg);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
+  border-radius: var(--radius-sm);
 }
 
 .article-content .code-block__bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 36px;
-  padding: 0 8px 0 16px;
-  background: var(--code-bar-bg);
+  min-height: 34px;
+  padding: 0 6px 0 16px;
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -171,18 +158,15 @@
   padding: 0 9px;
   font-size: 0.72rem;
   color: var(--text-muted);
-  border: 1px solid transparent;
   border-radius: var(--radius-xs);
   transition:
     color var(--transition-fast),
-    background-color var(--transition-fast),
-    border-color var(--transition-fast);
+    background-color var(--transition-fast);
 }
 
 .article-content .code-block__copy:hover {
   color: var(--accent);
   background: var(--accent-muted);
-  border-color: var(--accent-border);
 }
 
 .article-content .code-block__copy svg {
@@ -210,7 +194,7 @@
 .article-content pre {
   position: relative;
   margin: 0;
-  padding: 1.1em 1.4em;
+  padding: 1em 1.3em;
   overflow-x: auto;
   background: var(--code-bg);
 }
@@ -218,18 +202,16 @@
 .article-content pre code {
   padding: 0;
   font-family: var(--font-mono);
-  font-size: 0.88em;
-  line-height: 1.7;
+  font-size: 0.875em;
   color: var(--code-text);
   background: none;
-  border: none;
 }
 
-/* Lists */
+/* 列表 */
 .article-content ul,
 .article-content ol {
-  margin: 1em 0;
-  padding-left: 1.8em;
+  margin: 0 0 1em;
+  padding-left: 1.6em;
 }
 
 .article-content ul {
@@ -241,8 +223,7 @@
 }
 
 .article-content li {
-  margin-bottom: 0.4em;
-  line-height: 1.75;
+  margin-bottom: 0.3em;
 }
 
 .article-content li::marker {
@@ -251,6 +232,10 @@
 
 .article-content li > :is(ul, ol) {
   margin: 0.3em 0;
+}
+
+.article-content li > p {
+  margin-bottom: 0.4em;
 }
 
 .article-content li.task-list-item {
@@ -263,7 +248,7 @@
   accent-color: var(--accent);
 }
 
-/* Tables：外层容器负责横向滚动 */
+/* 表格：外层容器负责横向滚动 */
 .article-content .table-wrap {
   margin: 1.5em 0;
   overflow-x: auto;
@@ -273,13 +258,14 @@
 
 .article-content table {
   width: 100%;
-  font-size: 0.95em;
+  font-size: 0.92em;
+  line-height: 1.7;
   border-collapse: collapse;
 }
 
 .article-content th,
 .article-content td {
-  padding: 0.7em 1em;
+  padding: 0.65em 1em;
   text-align: left;
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -295,40 +281,34 @@
   background: var(--bg-surface);
 }
 
-.article-content tbody tr:nth-child(even) {
-  background: var(--bg-surface);
-}
-
-/* 分隔线：居中的三个点 */
+/* 分隔线 */
 .article-content hr {
   height: 0;
-  margin: 2.4em 0;
+  margin: 2.2em 0;
   border: none;
   border-top: 1px solid var(--border-primary);
 }
 
-/* Images */
+/* 图片 */
 .article-content img {
-  margin: 1.5em auto;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
+  margin: 1.6em auto;
+  border-radius: var(--radius-sm);
 }
 
 .article-content.is-zoomable img {
   cursor: zoom-in;
 }
 
-/* KaTeX */
+/* 公式 */
 .article-content .katex-display,
 .article-content .katex-block {
-  margin: 1.5em 0;
-  padding: 0.6em 0;
+  margin: 1.4em 0;
+  padding: 0.4em 0;
   overflow: auto hidden;
 }
 
 .article-content .katex {
-  font-size: 1.08em;
+  font-size: 1.06em;
   color: var(--text-primary);
 }
 
@@ -339,21 +319,9 @@
 /* ==================== Responsive ==================== */
 @media (width <= 768px) {
   .article-content {
-    font-size: 0.96rem;
-    line-height: 1.8;
+    font-size: 1.03rem;
+    line-height: 1.85;
     overflow-wrap: anywhere;
-  }
-
-  .article-content h1 {
-    font-size: 1.55rem;
-  }
-
-  .article-content h2 {
-    font-size: 1.35rem;
-  }
-
-  .article-content h3 {
-    font-size: 1.17rem;
   }
 
   .article-content th,
@@ -361,17 +329,16 @@
     padding: 0.6em 0.75em;
   }
 
+  .article-content .code-block {
+    font-size: 0.94rem;
+  }
+
   .article-content pre {
-    padding: 1em;
-    font-size: 0.9em;
+    padding: 0.9em 1em;
   }
 }
 
 @media (width <= 480px) {
-  .article-content blockquote {
-    padding: 0.7em 0.9em;
-  }
-
   .article-content ul,
   .article-content ol {
     padding-left: 1.35em;
@@ -379,10 +346,5 @@
 
   .article-content .code-block {
     margin-inline: -4px;
-    border-radius: var(--radius-sm);
-  }
-
-  .article-content pre {
-    padding: 1em 0.9em;
   }
 }

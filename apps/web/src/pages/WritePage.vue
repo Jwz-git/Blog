@@ -1,37 +1,68 @@
 <template>
   <div class="studio">
     <header class="studio-bar">
-      <div class="studio-bar__title">
-        <p class="eyebrow">WRITING STUDIO</p>
-        <strong>{{ form.title || '未命名文章' }}</strong>
-      </div>
-
-      <div class="studio-bar__panels" role="group" aria-label="面板">
-        <button type="button" class="bar-btn" :aria-pressed="showList" @click="showList = !showList">文章列表</button>
-        <button type="button" class="bar-btn" :aria-pressed="showSettings" @click="showSettings = !showSettings">
-          文章设置
+      <div class="studio-bar__start">
+        <button
+          type="button"
+          class="icon-btn"
+          :aria-pressed="showList"
+          aria-label="文章列表"
+          title="文章列表"
+          @click="togglePanel('list')"
+        >
+          <AppIcon name="sidebar" :size="17" />
         </button>
-      </div>
-
-      <div class="studio-bar__actions">
+        <span class="doc-status" :class="`is-${docStatus.tone}`">{{ docStatus.label }}</span>
         <span class="save-state" role="status" :class="{ 'is-dirty': dirty }">{{ message || status }}</span>
-        <button v-if="canRevert" type="button" class="bar-btn" @click="confirmRevert">恢复仓库版本</button>
-        <button type="button" class="bar-btn" :title="exportTitle" @click="copyMarkdown">
-          <AppIcon name="copy" :size="14" />
-          复制 Markdown
+      </div>
+
+      <div v-show="!previewing" class="format-bar" role="toolbar" aria-label="格式">
+        <template v-for="(group, index) in toolGroups" :key="index">
+          <span v-if="index" class="format-bar__divider" aria-hidden="true"></span>
+          <button
+            v-for="tool in group"
+            :key="tool.name"
+            type="button"
+            class="format-btn"
+            :title="tool.shortcut ? `${tool.title}（${tool.shortcut}）` : tool.title"
+            :aria-label="tool.title"
+            @mousedown.prevent
+            @click="runTool(tool)"
+          >
+            <AppIcon v-if="tool.icon" :name="tool.icon" :size="16" />
+            <template v-else>{{ tool.label }}</template>
+          </button>
+        </template>
+      </div>
+
+      <div class="studio-bar__end">
+        <button
+          type="button"
+          class="icon-btn"
+          :aria-pressed="previewing"
+          :aria-label="previewing ? '返回编辑' : '阅读视图'"
+          :title="previewing ? '返回编辑（Ctrl+E）' : '阅读视图：查看发布后的效果（Ctrl+E）'"
+          @click="togglePreview"
+        >
+          <AppIcon :name="previewing ? 'edit' : 'eye'" :size="17" />
         </button>
-        <button type="button" class="bar-btn" :title="exportTitle" @click="exportPackage">
-          <AppIcon name="download" :size="14" />
-          {{ current?.status === 'draft' ? '导出草稿' : '导出上线包' }}
+        <button
+          type="button"
+          class="icon-btn"
+          :aria-pressed="showSettings"
+          aria-label="文章设置"
+          title="文章设置"
+          @click="togglePanel('settings')"
+        >
+          <AppIcon name="sliders" :size="17" />
         </button>
         <span class="studio-bar__divider" aria-hidden="true"></span>
-        <button type="button" class="bar-btn" @click="create">
+        <button type="button" class="bar-btn" title="新建文章" @click="create">
           <AppIcon name="plus" :size="14" />
-          新建
+          <span class="bar-btn__text">新建</span>
         </button>
-        <button type="button" class="bar-btn" title="保存（Ctrl+S）" @click="saveNow">保存</button>
         <button
-          v-if="current?.status === 'draft'"
+          v-if="isDraft"
           type="button"
           class="bar-btn bar-btn--accent"
           title="在当前浏览器发布，之后可导出上线包"
@@ -39,18 +70,50 @@
         >
           本地发布
         </button>
-        <button v-else type="button" class="bar-btn" @click="unpublish">撤回为草稿</button>
+        <button v-else type="button" class="bar-btn" :class="{ 'bar-btn--accent': dirty }" title="保存（Ctrl+S）" @click="saveNow">
+          保存
+        </button>
+        <div ref="menuRoot" class="more">
+          <button
+            type="button"
+            class="icon-btn"
+            aria-haspopup="menu"
+            :aria-expanded="menuOpen"
+            aria-label="更多操作"
+            title="更多操作"
+            @click="menuOpen = !menuOpen"
+          >
+            <AppIcon name="more" :size="17" />
+          </button>
+          <div v-if="menuOpen" class="more__menu" role="menu" @click="menuOpen = false">
+            <button v-if="isDraft" type="button" role="menuitem" @click="saveNow">
+              保存
+              <kbd>Ctrl S</kbd>
+            </button>
+            <button v-else type="button" role="menuitem" @click="unpublish">撤回为草稿</button>
+            <button v-if="canRevert" type="button" role="menuitem" @click="confirmRevert">恢复仓库版本</button>
+            <span class="more__divider" aria-hidden="true"></span>
+            <button type="button" role="menuitem" @click="copyMarkdown">
+              <AppIcon name="copy" :size="14" />
+              复制 Markdown
+            </button>
+            <button type="button" role="menuitem" :title="exportTitle" @click="exportPackage">
+              <AppIcon name="download" :size="14" />
+              {{ isDraft ? '导出草稿' : '导出上线包' }}
+            </button>
+          </div>
+        </div>
       </div>
     </header>
 
-    <div class="studio-body" :class="{ 'no-list': !showList, 'no-settings': !showSettings }">
+    <div class="studio-body">
       <DraftList
         v-show="showList"
-        class="studio-panel"
+        class="studio-side studio-side--list"
         :records="visible"
         :trashed="trashed"
         :current-id="current?.id"
-        @open="open"
+        @open="openRecord"
         @trash="confirmTrash"
         @restore="restore"
         @purge="confirmPurge"
@@ -59,15 +122,65 @@
         @reorder="reorder"
       />
 
+      <section class="studio-main">
+        <div ref="scroller" class="studio-scroll">
+          <article v-show="!previewing" class="studio-page">
+            <input
+              v-model="form.title"
+              class="title-input"
+              aria-label="标题"
+              placeholder="无标题"
+              autocomplete="off"
+              @input="syncSlugFromTitle"
+              @keydown.enter.prevent="editor?.focus()"
+            />
+            <button type="button" class="meta-line" title="打开文章设置" @click="openSettings">
+              <TypeBadge :type="form.type" />
+              <span>{{ formatDate(form.date) }}</span>
+              <span v-if="form.series">系列 · {{ form.series }}</span>
+              <span v-for="tag in previewTags" :key="tag" class="meta-line__tag"># {{ tag }}</span>
+              <span v-if="!previewTags.length" class="meta-line__hint">添加标签</span>
+            </button>
+            <LiveEditor
+              ref="editor"
+              v-model="form.body"
+              :document-id="current?.id"
+              :resolve-image="resolveImage"
+              :images-key="imagesKey"
+              @files="onEditorFiles"
+            />
+          </article>
+
+          <article v-if="previewing" class="studio-page preview-article">
+            <div class="preview-meta">
+              <TypeBadge :type="form.type" />
+              <time>{{ formatDate(form.date) }}</time>
+              <span>约 {{ stats.minutes }} 分钟 · {{ stats.words.toLocaleString('zh-CN') }} 字</span>
+            </div>
+            <h1 class="preview-title">{{ form.title || '无标题' }}</h1>
+            <ArticleBody :html="rendered.html" />
+            <ul v-if="previewTags.length" class="preview-tags">
+              <li v-for="tag in previewTags" :key="tag" class="tag"># {{ tag }}</li>
+            </ul>
+          </article>
+        </div>
+
+        <footer class="studio-status">
+          <span v-if="previewing" class="studio-status__mode">阅读视图</span>
+          <span>{{ stats.words.toLocaleString('zh-CN') }} 字</span>
+          <span>约 {{ stats.minutes }} 分钟</span>
+        </footer>
+      </section>
+
       <ArticleSettings
         v-show="showSettings"
         v-model:form="form"
         v-model:tags="tagsText"
-        class="studio-panel"
+        class="studio-side studio-side--settings"
         :images="images.body"
         :cover-file="images.cover"
         :slug-error="slugError"
-        @title-input="syncSlugFromTitle"
+        @close="showSettings = false"
         @slug-input="markSlugEdited"
         @add-images="addImages"
         @insert-image="insertImage"
@@ -78,35 +191,10 @@
         @clear-cover="clearCover"
       />
 
-      <main class="studio-panel editor-panel">
-        <div class="editor-tabs" role="tablist" aria-label="编辑与预览">
-          <button type="button" role="tab" :aria-selected="tab === 'edit'" @click="tab = 'edit'">编辑</button>
-          <button type="button" role="tab" :aria-selected="tab === 'preview'" @click="tab = 'preview'">预览</button>
-          <span class="editor-tabs__stats">{{ stats.words.toLocaleString('zh-CN') }} 字 · 约 {{ stats.minutes }} 分钟</span>
-        </div>
-        <div class="editor-split">
-          <MarkdownEditor
-            ref="editor"
-            v-model="form.body"
-            :class="{ 'is-hidden-mobile': tab !== 'edit' }"
-            @files="onEditorFiles"
-          />
-          <section class="preview-pane" :class="{ 'is-hidden-mobile': tab !== 'preview' }" aria-label="预览">
-            <article class="preview-article">
-              <div class="preview-meta">
-                <TypeBadge :type="form.type" />
-                <time>{{ formatDate(form.date) }}</time>
-              </div>
-              <h1>{{ form.title || '未命名文章' }}</h1>
-              <ul v-if="previewTags.length" class="preview-tags">
-                <li v-for="tag in previewTags" :key="tag" class="tag"># {{ tag }}</li>
-              </ul>
-              <ArticleBody :html="rendered.html" />
-            </article>
-          </section>
-        </div>
-      </main>
+      <div v-if="narrow && (showList || showSettings)" class="studio-backdrop" aria-hidden="true" @click="closePanels"></div>
     </div>
+
+    <input ref="imageInput" class="visually-hidden" type="file" accept="image/*" multiple tabindex="-1" @change="onPickImages" />
 
     <Teleport to="body">
       <div
@@ -128,7 +216,7 @@
               <AppIcon name="close" :size="18" />
             </button>
           </header>
-          <h1>{{ trashPreview.content.title || '未命名文章' }}</h1>
+          <h1>{{ trashPreview.content.title || '无标题' }}</h1>
           <div class="article-content" v-html="trashPreviewHtml"></div>
         </section>
       </div>
@@ -145,7 +233,7 @@ import TypeBadge from '../components/TypeBadge.vue'
 import ArticleBody from '../components/article/ArticleBody.vue'
 import DraftList from '../components/studio/DraftList.vue'
 import ArticleSettings from '../components/studio/ArticleSettings.vue'
-import MarkdownEditor from '../components/studio/MarkdownEditor.vue'
+import LiveEditor from '../components/studio/LiveEditor.vue'
 import { parseTags, useStudio } from '../composables/useStudio.js'
 import { useMarkdown } from '../composables/useMarkdown.js'
 import { isStaticRecord } from '../composables/useManagedArticles.js'
@@ -190,21 +278,59 @@ const {
   resolveImage
 } = useStudio()
 
-/* ---------- 面板与提示 ---------- */
+/* ---------- 面板：宽屏时并排显示并记住开关，窄屏时作为抽屉覆盖在编辑区上 ---------- */
 const PANELS_KEY = 'studio-panels'
-const savedPanels = (() => {
+const savedPanels = () => {
   try {
     return JSON.parse(localStorage.getItem(PANELS_KEY)) || {}
   } catch {
     return {}
   }
-})()
-const showList = ref(savedPanels.list ?? true)
-const showSettings = ref(savedPanels.settings ?? true)
-watch([showList, showSettings], ([list, settings]) => localStorage.setItem(PANELS_KEY, JSON.stringify({ list, settings })))
+}
+const narrowQuery = matchMedia('(max-width: 960px)')
+const narrow = ref(narrowQuery.matches)
+const showList = ref(!narrow.value && (savedPanels().list ?? true))
+const showSettings = ref(!narrow.value && (savedPanels().settings ?? false))
 
-const tab = ref('edit')
-const editor = ref(null)
+watch([showList, showSettings], ([list, settings]) => {
+  if (!narrow.value) localStorage.setItem(PANELS_KEY, JSON.stringify({ list, settings }))
+})
+
+function togglePanel(panel) {
+  const target = panel === 'list' ? showList : showSettings
+  target.value = !target.value
+  // 窄屏一次只打开一个抽屉
+  if (narrow.value && target.value) (panel === 'list' ? showSettings : showList).value = false
+}
+
+function openSettings() {
+  if (!showSettings.value) togglePanel('settings')
+}
+
+function closePanels() {
+  showList.value = false
+  showSettings.value = false
+}
+
+const onNarrowChange = event => {
+  narrow.value = event.matches
+  if (event.matches) {
+    closePanels()
+    return
+  }
+  const saved = savedPanels()
+  showList.value = saved.list ?? true
+  showSettings.value = saved.settings ?? false
+}
+
+/* ---------- 状态提示 ---------- */
+const isDraft = computed(() => current.value?.status === 'draft')
+const docStatus = computed(() => {
+  if (isDraft.value) return { label: '草稿', tone: 'draft' }
+  if (current.value?.modified) return { label: '本地修改', tone: 'modified' }
+  return { label: '已发布', tone: 'published' }
+})
+
 const message = ref('')
 let messageTimer = 0
 const flash = text => {
@@ -213,17 +339,62 @@ const flash = text => {
   messageTimer = setTimeout(() => (message.value = ''), 2400)
 }
 
-/* ---------- 预览 ---------- */
-const rendered = useMarkdown(() => form.body, {
-  resolveImage,
-  // 本地图片读取完成或改名后，预览里的图片地址需要更新
-  refreshOn: () => imageFiles.value.map(item => `${item.name}:${item.url}`).join('|')
-})
+/* ---------- 编辑器与格式工具 ---------- */
+const editor = ref(null)
+const scroller = ref(null)
+const imageInput = ref(null)
+
+const toolGroups = [
+  [
+    { name: 'h2', label: 'H2', title: '二级标题' },
+    { name: 'h3', label: 'H3', title: '三级标题' }
+  ],
+  [
+    { name: 'bold', icon: 'bold', title: '粗体', shortcut: 'Ctrl+B' },
+    { name: 'italic', icon: 'italic', title: '斜体', shortcut: 'Ctrl+I' },
+    { name: 'strike', icon: 'strike', title: '删除线', shortcut: 'Ctrl+Shift+X' },
+    { name: 'code', icon: 'code', title: '行内代码', shortcut: 'Ctrl+`' }
+  ],
+  [
+    { name: 'quote', icon: 'quote', title: '引用' },
+    { name: 'bullet', icon: 'list', title: '无序列表' },
+    { name: 'ordered', icon: 'list-ordered', title: '有序列表' },
+    { name: 'task', icon: 'check-square', title: '任务列表' }
+  ],
+  [
+    { name: 'link', icon: 'link', title: '链接', shortcut: 'Ctrl+K' },
+    { name: 'image', icon: 'image', title: '插入图片' },
+    { name: 'codeBlock', icon: 'code-block', title: '代码块' },
+    { name: 'table', icon: 'table', title: '表格' },
+    { name: 'rule', icon: 'minus', title: '分隔线' }
+  ],
+  [
+    { name: 'undo', icon: 'undo', title: '撤销', shortcut: 'Ctrl+Z' },
+    { name: 'redo', icon: 'redo', title: '重做', shortcut: 'Ctrl+Shift+Z' }
+  ]
+]
+
+function runTool(tool) {
+  if (tool.name === 'image') imageInput.value?.click()
+  else editor.value?.format(tool.name)
+}
+
+/* ---------- 阅读视图 ---------- */
+const previewing = ref(false)
+const imagesKey = computed(() => imageFiles.value.map(item => `${item.name}:${item.url}`).join('|'))
+// 只在阅读视图里渲染整篇文章，编辑时不做多余的工作
+const rendered = useMarkdown(() => (previewing.value ? form.body : ''), { resolveImage, refreshOn: () => imagesKey.value })
 const previewTags = computed(() => parseTags(tagsText.value))
 const stats = computed(() => {
   const words = countWords(plainText(form.body))
   return { words, minutes: readingMinutes(words) }
 })
+
+async function togglePreview() {
+  previewing.value = !previewing.value
+  await nextTick()
+  if (!previewing.value) editor.value?.focus()
+}
 
 const trashPreview = ref(null)
 const previewClose = ref(null)
@@ -234,18 +405,31 @@ watch(trashPreview, async value => {
   previewClose.value?.focus()
 })
 
+/* ---------- 切换文章 ---------- */
+function openRecord(record) {
+  open(record)
+  if (narrow.value) showList.value = false
+}
+
+// 换了一篇文章：回到编辑视图和页面顶部
+watch(
+  () => current.value?.id,
+  () => {
+    previewing.value = false
+    scroller.value?.scrollTo({ top: 0 })
+  }
+)
+
 /* ---------- 保存、发布与导出 ---------- */
 const saveNow = () => save()
 const exportTitle = computed(() =>
-  current.value?.status === 'draft'
-    ? '草稿会被生产构建跳过，先本地发布即可导出上线包'
-    : '上线需要将文章和引用的图片一并提交到仓库'
+  isDraft.value ? '草稿会被生产构建跳过，先本地发布即可导出上线包' : '上线需要将文章和引用的图片一并提交到仓库'
 )
 
 function publishNow() {
   const problem = publish()
   if (problem) {
-    showSettings.value = true
+    openSettings()
     alert(problem)
   }
 }
@@ -273,8 +457,15 @@ async function exportPackage() {
   }
 }
 
+/* ---------- 更多操作菜单 ---------- */
+const menuOpen = ref(false)
+const menuRoot = ref(null)
+const onPointerDown = event => {
+  if (menuOpen.value && !menuRoot.value?.contains(event.target)) menuOpen.value = false
+}
+
 /* ---------- 垃圾箱 ---------- */
-const titleOf = record => record.content.title?.trim() || '未命名文章'
+const titleOf = record => record.content.title?.trim() || '无标题'
 
 function confirmTrash(record) {
   if (confirm(`把《${titleOf(record)}》移入垃圾箱？之后可以在垃圾箱中恢复。`)) trash(record)
@@ -295,10 +486,18 @@ function confirmEmptyTrash() {
 
 /* ---------- 图片 ---------- */
 const imageMarkdown = image => `![${image.name.replace(/\.[^.]+$/, '')}](/image/${image.name})`
-const insertImage = image => editor.value?.insertAtCursor(imageMarkdown(image))
+const insertImage = image => editor.value?.insertLines(imageMarkdown(image))
 
-function onEditorFiles(files) {
-  for (const image of addImages(files)) insertImage(image)
+function insertImages(files) {
+  const added = addImages(files)
+  if (added.length) editor.value?.insertLines(added.map(imageMarkdown).join('\n'))
+}
+
+const onEditorFiles = files => insertImages(files)
+
+function onPickImages(event) {
+  if (event.target.files?.length) insertImages([...event.target.files])
+  event.target.value = ''
 }
 
 function promptRenameImage(image) {
@@ -313,9 +512,19 @@ function promptRenameCover() {
 
 /* ---------- 快捷键与离开提醒 ---------- */
 function onKeydown(event) {
-  if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 's') {
+  // 编辑器已经处理过的按键（例如 macOS 上 Ctrl+E 移到行尾）不再重复响应
+  if (event.defaultPrevented) return
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) {
+    if (event.key === 'Escape' && menuOpen.value) menuOpen.value = false
+    return
+  }
+  const key = event.key.toLowerCase()
+  if (key === 's') {
     event.preventDefault()
     save()
+  } else if (key === 'e') {
+    event.preventDefault()
+    togglePreview()
   }
 }
 
@@ -324,18 +533,18 @@ onBeforeRouteLeave(() => {
   return true
 })
 
-onMounted(() => window.addEventListener('keydown', onKeydown))
-onUnmounted(() => {
-  window.removeEventListener('keydown', onKeydown)
-  clearTimeout(messageTimer)
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown)
+  document.addEventListener('pointerdown', onPointerDown)
+  narrowQuery.addEventListener('change', onNarrowChange)
 })
 
-// 切换文章时回到编辑页签
-watch(
-  () => current.value?.id,
-  () => (tab.value = 'edit')
-)
-
+onUnmounted(() => {
+  window.removeEventListener('keydown', onKeydown)
+  document.removeEventListener('pointerdown', onPointerDown)
+  narrowQuery.removeEventListener('change', onNarrowChange)
+  clearTimeout(messageTimer)
+})
 </script>
 
 <style scoped>
@@ -343,58 +552,149 @@ watch(
   display: flex;
   flex-direction: column;
   height: calc(100dvh - var(--nav-height));
-  min-height: 560px;
-  padding: 0 clamp(12px, 2vw, 24px) 16px;
+  min-height: 480px;
+  background: var(--bg-primary);
+  border-top: 1px solid var(--border-subtle);
 }
 
-/* 顶部工具栏 */
+/* ---------- 顶部工具栏 ---------- */
 .studio-bar {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px 16px;
+  flex: 0 0 auto;
+  gap: 12px;
   align-items: center;
-  padding: 12px 0;
+  min-height: 50px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
-.studio-bar__title {
-  display: grid;
-  flex: 1 1 200px;
-  gap: 4px;
+.studio-bar__start,
+.studio-bar__end {
+  display: flex;
+  flex: 1 1 0;
+  gap: 6px;
+  align-items: center;
+  min-width: max-content;
+}
+
+.studio-bar__start {
   min-width: 0;
 }
 
-.studio-bar__title strong {
+.studio-bar__end {
+  justify-content: flex-end;
+}
+
+.studio-bar__divider,
+.format-bar__divider {
+  flex: 0 0 auto;
+  width: 1px;
+  height: 18px;
+  margin: 0 6px;
+  background: var(--border-subtle);
+}
+
+.icon-btn {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+  transition:
+    color var(--transition-fast),
+    background-color var(--transition-fast);
+}
+
+.icon-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-surface-hover);
+}
+
+.icon-btn[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--accent-muted);
+}
+
+.doc-status {
+  flex: 0 0 auto;
+  margin-left: 4px;
+  padding: 1px 8px;
+  font-size: 0.72rem;
+  line-height: 1.7;
+  color: var(--text-muted);
+  background: var(--bg-elevated);
+  border-radius: var(--radius-xs);
+}
+
+.doc-status.is-draft {
+  color: var(--accent);
+  background: var(--accent-muted);
+}
+
+.doc-status.is-modified {
+  color: var(--accent-cool);
+  background: var(--accent-cool-muted);
+}
+
+.save-state {
+  min-width: 0;
   overflow: hidden;
-  font: 600 1rem var(--font-serif);
+  font-size: 0.75rem;
+  color: var(--text-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.studio-bar__panels,
-.studio-bar__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
+.save-state.is-dirty {
+  color: var(--accent);
 }
 
-.studio-bar__divider {
-  width: 1px;
-  height: 20px;
-  margin: 0 4px;
-  background: var(--border-subtle);
+.format-bar {
+  display: flex;
+  flex: 0 1 auto;
+  gap: 1px;
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.format-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.format-btn {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  font: 600 0.74rem var(--font-mono);
+  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+  transition:
+    color var(--transition-fast),
+    background-color var(--transition-fast);
+}
+
+.format-btn:hover {
+  color: var(--accent);
+  background: var(--accent-muted);
 }
 
 .bar-btn {
   display: inline-flex;
+  flex: 0 0 auto;
   gap: 6px;
   align-items: center;
-  min-height: 34px;
-  padding: 6px 12px;
+  height: 32px;
+  padding: 0 12px;
   font-size: 0.8rem;
   color: var(--text-secondary);
   white-space: nowrap;
-  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   transition:
@@ -408,144 +708,193 @@ watch(
   border-color: var(--border-primary);
 }
 
-.bar-btn[aria-pressed='true'] {
-  color: var(--accent);
-  background: var(--accent-muted);
-  border-color: var(--accent-border);
-}
-
-.bar-btn--accent {
+.bar-btn--accent,
+.bar-btn--accent:hover {
   color: var(--accent-contrast);
   background: var(--accent);
   border-color: var(--accent);
 }
 
 .bar-btn--accent:hover {
-  color: var(--accent-contrast);
   background: var(--accent-hover);
   border-color: var(--accent-hover);
 }
 
-.save-state {
-  min-width: 72px;
-  margin-right: 4px;
-  font: 0.72rem var(--font-mono);
-  color: var(--text-muted);
-  text-align: right;
+/* 更多操作 */
+.more {
+  position: relative;
 }
 
-.save-state.is-dirty {
-  color: var(--accent);
-}
-
-/* 三栏布局 */
-.studio-body {
+.more__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
   display: grid;
-  flex: 1;
-  grid-template-columns: 236px 288px minmax(0, 1fr);
-  gap: 12px;
-  min-height: 0;
-}
-
-.studio-body.no-list {
-  grid-template-columns: 288px minmax(0, 1fr);
-}
-
-.studio-body.no-settings {
-  grid-template-columns: 236px minmax(0, 1fr);
-}
-
-.studio-body.no-list.no-settings {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.studio-panel {
-  min-height: 0;
-  background: var(--surface-glass-soft);
-  border: 1px solid var(--border-subtle);
+  min-width: 190px;
+  padding: 6px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-primary);
   border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
 }
 
-.editor-panel {
+.more__menu button {
   display: flex;
-  flex-direction: column;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.editor-tabs {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 4px;
+  gap: 8px;
   align-items: center;
   padding: 8px 10px;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-/* 宽屏同时显示编辑与预览，不需要切换 */
-.editor-tabs button {
-  display: none;
-  padding: 5px 12px;
-  font-size: 0.82rem;
-  color: var(--text-muted);
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  text-align: left;
   border-radius: var(--radius-sm);
 }
 
-.editor-tabs button[aria-selected='true'] {
-  color: var(--accent);
-  background: var(--accent-muted);
+.more__menu button:hover {
+  color: var(--text-primary);
+  background: var(--bg-surface-hover);
 }
 
-.editor-tabs__stats {
+.more__menu kbd {
   margin-left: auto;
-  font: 0.7rem var(--font-mono);
+  font: 0.68rem var(--font-mono);
   color: var(--text-muted);
 }
 
-.editor-split {
-  display: grid;
+.more__divider {
+  height: 1px;
+  margin: 5px 4px;
+  background: var(--border-subtle);
+}
+
+/* ---------- 主体 ---------- */
+.studio-body {
+  position: relative;
+  display: flex;
   flex: 1;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   min-height: 0;
 }
 
-.editor-split > .markdown-editor {
+.studio-side {
+  flex: 0 0 auto;
+  min-height: 0;
+  background: var(--bg-surface);
+}
+
+.studio-side--list {
+  width: 260px;
   border-right: 1px solid var(--border-subtle);
 }
 
-.preview-pane {
+.studio-side--settings {
+  width: 312px;
+  border-left: 1px solid var(--border-subtle);
+}
+
+.studio-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-width: 0;
-  padding: 28px clamp(20px, 3vw, 40px) 60px;
+}
+
+.studio-scroll {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
 }
 
-.preview-article {
-  max-width: 720px;
+.studio-page {
+  max-width: 780px;
   margin: 0 auto;
+  padding: clamp(28px, 7vh, 72px) clamp(20px, 4vw, 48px) 0;
+}
+
+.title-input {
+  width: 100%;
+  padding: 0;
+  font: 700 clamp(1.75rem, 3vw, 2.35rem) / 1.3 var(--font-serif);
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+  background: none;
+  border: 0;
+  outline: none;
+}
+
+.title-input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.55;
+}
+
+.meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  margin: 14px 0 30px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  text-align: left;
+  border-radius: var(--radius-xs);
+  transition: color var(--transition-fast);
+}
+
+.meta-line:hover {
+  color: var(--text-secondary);
+}
+
+.meta-line__hint {
+  border-bottom: 1px dashed currentcolor;
+}
+
+.studio-status {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 16px;
+  justify-content: flex-end;
+  padding: 5px 16px;
+  font: 0.7rem var(--font-mono);
+  color: var(--text-muted);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.studio-status__mode {
+  margin-right: auto;
+  color: var(--accent);
+}
+
+/* 阅读视图：与文章页相同的排版 */
+.preview-article {
+  max-width: 760px;
+  padding-bottom: 96px;
 }
 
 .preview-meta {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 6px 14px;
   align-items: center;
-  font: 0.72rem var(--font-mono);
+  font-size: 0.82rem;
   color: var(--text-muted);
 }
 
-.preview-article > h1 {
-  margin: 14px 0 12px;
-  font-size: 2rem;
+.preview-title {
+  margin: 16px 0 36px;
+  font-size: clamp(1.9rem, 3.4vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
 
 .preview-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 28px;
+  gap: 8px;
+  margin-top: 48px;
 }
 
-/* 已删除文章预览 */
+/* ---------- 已删除文章预览 ---------- */
 .trash-preview-backdrop {
   position: fixed;
   inset: 0;
@@ -579,7 +928,7 @@ watch(
   display: flex;
   gap: 10px;
   align-items: center;
-  font: 0.72rem var(--font-mono);
+  font-size: 0.78rem;
   color: var(--text-muted);
 }
 
@@ -597,70 +946,57 @@ watch(
   font-size: clamp(1.7rem, 4vw, 2.3rem);
 }
 
-@media (width <= 1280px) {
-  .studio-body {
-    grid-template-columns: 220px 264px minmax(0, 1fr);
+/* ---------- 窄屏：面板变成抽屉，格式工具换到第二行 ---------- */
+@media (width <= 1180px) {
+  .studio-bar {
+    flex-wrap: wrap;
+    row-gap: 4px;
   }
 
-  .studio-body.no-list {
-    grid-template-columns: 264px minmax(0, 1fr);
-  }
-
-  .studio-body.no-settings {
-    grid-template-columns: 220px minmax(0, 1fr);
+  .format-bar {
+    flex-basis: 100%;
+    order: 3;
+    margin: 0 -10px;
+    padding: 4px 10px 0;
+    border-top: 1px solid var(--border-subtle);
   }
 }
 
-/* 窄屏：面板依次堆叠，编辑与预览切换显示 */
 @media (width <= 960px) {
-  .studio {
-    height: auto;
+  .studio-side {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 3;
+    box-shadow: var(--shadow-lg);
   }
 
-  .studio-body,
-  .studio-body.no-list,
-  .studio-body.no-settings {
-    grid-template-columns: minmax(0, 1fr);
+  .studio-side--list {
+    left: 0;
+    width: min(300px, 86vw);
   }
 
-  .studio-panel:not(.editor-panel) {
-    max-height: 420px;
+  .studio-side--settings {
+    right: 0;
+    width: min(340px, 90vw);
   }
 
-  .editor-panel {
-    height: 78dvh;
-    min-height: 480px;
-  }
-
-  .editor-tabs button {
-    display: block;
-  }
-
-  .editor-split {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .editor-split > .markdown-editor {
-    border-right: 0;
-  }
-
-  .is-hidden-mobile {
-    display: none;
-  }
-
-  .studio-bar__actions {
-    width: 100%;
-  }
-
-  .save-state {
-    margin-right: auto;
-    text-align: left;
+  .studio-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: var(--overlay);
   }
 }
 
-@media (width <= 520px) {
-  .studio-bar__divider {
+@media (width <= 560px) {
+  .bar-btn__text,
+  .save-state {
     display: none;
+  }
+
+  .studio-bar__divider {
+    margin: 0 2px;
   }
 
   .trash-preview-backdrop {

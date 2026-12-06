@@ -138,8 +138,12 @@ function headingAnchors(md) {
 /** 首行缩进：两个全角空格（U+2003），与手写 &emsp;&emsp; 的效果相同。 */
 const FIRST_LINE_INDENT = '  '
 
+const INDENTED_LINE = /^(?: {4}| {0,3}\t)/
+
 /**
  * 行首四个空格（或一个 Tab）表示首行缩进，而不是 CommonMark 的缩进代码块。
+ * 缩进的行另起一段：连续几行都缩进时，渲染成几个段落，段落之间有正常的段距；
+ * 紧跟在后面、没有缩进的行仍属于这一段（按换行显示）。
  * 只处理顶层段落，列表、引用里的缩进仍按原有含义理解。
  * markdown-it 会去掉段落每行开头的空白，所以按源码逐行判断，再补上全角空格。
  */
@@ -147,18 +151,32 @@ function firstLineIndent(md) {
   md.core.ruler.after('block', 'first_line_indent', state => {
     const lines = state.src.split('\n')
     const tokens = state.tokens
-    for (let i = 1; i < tokens.length; i++) {
-      const open = tokens[i - 1]
-      const inline = tokens[i]
-      if (open.type !== 'paragraph_open' || open.level !== 0 || inline.type !== 'inline' || !open.map) continue
+    const output = []
+    for (let i = 0; i < tokens.length; i++) {
+      const [open, inline, close] = [tokens[i], tokens[i + 1], tokens[i + 2]]
+      const isParagraph =
+        open.type === 'paragraph_open' && open.level === 0 && open.map && inline?.type === 'inline' && close?.type === 'paragraph_close'
+      if (!isParagraph) {
+        output.push(open)
+        continue
+      }
       const [start] = open.map
-      inline.content = inline.content
-        .split('\n')
-        .map((text, offset) =>
-          /^(?: {4}| {0,3}\t)/.test(lines[start + offset] || '') ? FIRST_LINE_INDENT + text.trimStart() : text
-        )
-        .join('\n')
+      const groups = []
+      inline.content.split('\n').forEach((text, offset) => {
+        const indented = INDENTED_LINE.test(lines[start + offset] || '')
+        if (indented || !groups.length) groups.push({ from: start + offset, lines: [] })
+        groups.at(-1).lines.push(indented ? FIRST_LINE_INDENT + text.trimStart() : text)
+      })
+      for (const group of groups) {
+        const map = [group.from, group.from + group.lines.length]
+        const paragraphOpen = Object.assign(new state.Token('paragraph_open', 'p', 1), { map, block: true })
+        const content = Object.assign(new state.Token('inline', '', 0), { map, level: 1, content: group.lines.join('\n'), children: [] })
+        const paragraphClose = Object.assign(new state.Token('paragraph_close', 'p', -1), { block: true })
+        output.push(paragraphOpen, content, paragraphClose)
+      }
+      i += 2
     }
+    state.tokens = output
   })
 }
 

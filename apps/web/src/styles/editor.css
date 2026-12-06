@@ -1,0 +1,225 @@
+/* ==================== 写作台编辑器：实时预览 ==================== */
+
+/* 字号、行高与文章页正文保持一致，写出来是什么样，发布后就是什么样 */
+.live-editor {
+  --editor-font-size: 1.0625rem;
+  --editor-selection: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.live-editor .cm-editor {
+  letter-spacing: 0.01em;
+}
+
+.live-editor .cm-content ::selection {
+  color: inherit;
+  background: var(--editor-selection);
+}
+
+/* 标题：行内的 # 在光标离开时隐藏 */
+.live-editor .cm-line.cm-lp-heading {
+  font-family: var(--font-serif);
+  line-height: 1.45;
+  color: var(--text-primary);
+  letter-spacing: 0;
+}
+
+.live-editor .cm-line.cm-lp-h1 {
+  padding-top: 0.9em;
+  font-size: 1.6em;
+}
+
+.live-editor .cm-line.cm-lp-h2 {
+  padding-top: 0.8em;
+  font-size: 1.38em;
+}
+
+.live-editor .cm-line.cm-lp-h3 {
+  padding-top: 0.6em;
+  font-size: 1.18em;
+}
+
+.live-editor .cm-line.cm-lp-h4 {
+  padding-top: 0.4em;
+  font-size: 1.06em;
+}
+
+.live-editor .cm-line.cm-lp-setext-mark {
+  font-size: 0.8em;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+/* 首行缩进：与文章页一样占两个字宽，并且像文章页一样和上一段拉开距离 */
+.cm-lp-indent {
+  display: inline-block;
+  width: 2em;
+}
+
+.live-editor .cm-line.cm-lp-paragraph-start {
+  padding-top: 0.6em;
+}
+
+/* 引用 */
+.live-editor .cm-line.cm-lp-quote {
+  padding-left: 1em;
+  color: var(--text-secondary);
+  border-left: 3px solid var(--quote-border);
+}
+
+/* 列表圆点与任务复选框 */
+.cm-lp-bullet {
+  display: inline-block;
+  width: 0.62em;
+  font-weight: 700;
+  color: var(--accent);
+  text-align: center;
+}
+
+.cm-lp-task {
+  width: 0.95em;
+  height: 0.95em;
+  margin: 0 0.4em 0 0;
+  vertical-align: -0.1em;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+
+/* 行内代码 */
+.cm-lp-code {
+  padding: 0.12em 0.36em;
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  color: var(--inline-code-text);
+  background: var(--inline-code-bg);
+  border-radius: 4px;
+}
+
+/* 链接：普通点击编辑文字，Ctrl / ⌘ + 点击打开 */
+.cm-lp-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-border);
+  text-underline-offset: 4px;
+}
+
+/* 分隔线 */
+.live-editor .cm-line.cm-lp-hr {
+  position: relative;
+}
+
+.live-editor .cm-line.cm-lp-hr::after {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  content: '';
+  border-top: 1px solid var(--border-primary);
+}
+
+/* 代码块：围栏行显示语言标签，光标进入代码块时恢复原文 */
+.live-editor .cm-line.cm-lp-codeblock {
+  padding: 0 1.1em;
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  line-height: 1.7;
+  color: var(--code-text);
+  letter-spacing: 0;
+  background: var(--code-bg);
+}
+
+.live-editor .cm-line.cm-lp-codeblock-first {
+  padding-top: 0.5em;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+
+.live-editor .cm-line.cm-lp-codeblock-last {
+  padding-bottom: 0.5em;
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+}
+
+.live-editor .cm-line.cm-lp-codeblock-first.cm-lp-codeblock-last {
+  border-radius: var(--radius-sm);
+}
+
+.cm-lp-code-label {
+  font-size: 0.8em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+
+/* 表格、公式源码按等宽显示，方便对齐 */
+.live-editor .cm-line.cm-lp-table-source,
+.live-editor .cm-line.cm-lp-math-lines {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  letter-spacing: 0;
+}
+
+.cm-lp-math-source {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  color: var(--accent-cool);
+  letter-spacing: 0;
+}
+
+/* 渲染后的表格、公式、图片：点击后回到原文 */
+.cm-lp-table {
+  padding: 0.2em 0;
+  cursor: text;
+}
+
+.cm-lp-table.article-content .table-wrap {
+  margin: 0.4em 0;
+}
+
+.cm-lp-math {
+  cursor: text;
+}
+
+.cm-lp-math .katex {
+  font-size: 1.05em;
+  color: var(--text-primary);
+}
+
+.cm-lp-math--display {
+  display: block;
+  padding: 0.5em 0;
+  overflow: auto hidden;
+  text-align: center;
+}
+
+.cm-lp-math.is-pending {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  color: var(--text-muted);
+}
+
+.cm-lp-image {
+  display: block;
+  padding: 0.5em 0;
+  cursor: text;
+}
+
+.cm-lp-image img {
+  max-width: 100%;
+  max-height: 560px;
+  margin: 0 auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.cm-lp-image.is-broken img {
+  display: none;
+}
+
+.cm-lp-image.is-broken::after {
+  display: block;
+  padding: 1.2em;
+  font-size: 0.82em;
+  color: var(--text-muted);
+  text-align: center;
+  content: attr(data-label);
+  border: 1px dashed var(--border-primary);
+  border-radius: var(--radius-md);
+}

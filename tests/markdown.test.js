@@ -38,7 +38,11 @@ describe('markdown renderer', () => {
   it('renders four leading spaces as a first-line indent instead of a code block', () => {
     const indent = '\u2003\u2003'
     expect(renderMarkdown('---\n    唉，还是继续做 Go 项目吧').html).toBe(`<hr>\n<p>${indent}唉，还是继续做 Go 项目吧</p>\n`)
-    expect(renderMarkdown('    第一行\n    第二行\n不缩进').html).toBe(`<p>${indent}第一行<br>\n${indent}第二行<br>\n不缩进</p>\n`)
+    // 每个缩进的行另起一段，后面没有缩进的行仍属于这一段
+    expect(renderMarkdown('    第一行\n    第二行\n不缩进').html).toBe(`<p>${indent}第一行</p>\n<p>${indent}第二行<br>\n不缩进</p>\n`)
+    expect(renderMarkdown('开头不缩进\n    缩进\n\n    另一段').html).toBe(
+      `<p>开头不缩进</p>\n<p>${indent}缩进</p>\n<p>${indent}另一段</p>\n`
+    )
     expect(renderMarkdown('\t用 Tab 缩进').html).toBe(`<p>${indent}用 Tab 缩进</p>\n`)
     expect(renderMarkdown('  两个空格不算').html).toBe('<p>两个空格不算</p>\n')
     expect(renderMarkdown('    **加粗**开头').html).toBe(`<p>${indent}<strong>加粗</strong>开头</p>\n`)

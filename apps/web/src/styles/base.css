@@ -196,14 +196,6 @@ p {
 
 /* ==================== Shared UI ==================== */
 
-/* 等宽小标题，例如「01 / RECENT」 */
-.eyebrow {
-  font: 500 0.68rem/1 var(--font-mono);
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.18em;
-}
-
 /* 金色渐变文字。高对比度模式会去掉背景渐变，这时退回普通文字颜色，避免文字变成透明 */
 .text-gradient {
   color: var(--accent);

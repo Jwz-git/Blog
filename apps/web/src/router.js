@@ -69,7 +69,7 @@ const router = createRouter({
   routes,
   scrollBehavior(to, from, savedPosition) {
     if (savedPosition) return savedPosition
-    if (to.hash) return { el: to.hash, top: 92, behavior: 'smooth' }
+    if (to.hash) return { el: to.hash, top: 80, behavior: 'smooth' }
     // 同一页面内只改查询参数（搜索、筛选、翻页）时保持当前位置
     if (to.path === from.path) return false
     return { top: 0 }

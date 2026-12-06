@@ -1,15 +1,12 @@
 <template>
   <aside class="draft-panel" aria-label="文章列表">
     <header class="draft-panel__head">
-      <div>
-        <p class="eyebrow">LIBRARY</p>
-        <h2>文章</h2>
-      </div>
+      <strong>文章</strong>
       <span class="draft-panel__count">{{ drafts.length }} 草稿 · {{ published.length }} 已发布</span>
     </header>
 
     <div class="draft-list">
-      <p v-if="drafts.length" class="draft-group">草稿 <small>拖动 ⠿ 调整顺序</small></p>
+      <p v-if="drafts.length" class="draft-group">草稿</p>
       <div
         v-for="item in drafts"
         :key="item.id"
@@ -96,7 +93,7 @@ const trashOpen = ref(false)
 const draggedId = ref('')
 const drafts = computed(() => props.records.filter(item => item.status === 'draft'))
 const published = computed(() => props.records.filter(item => item.status === 'published'))
-const titleOf = item => item.content.title?.trim() || '未命名文章'
+const titleOf = item => item.content.title?.trim() || '无标题'
 
 // 确认清空后收起垃圾箱
 async function requestEmptyTrash() {
@@ -117,22 +114,19 @@ function drop(target) {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  padding: 16px 10px 10px;
+  padding: 0 8px 8px;
 }
 
 .draft-panel__head {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  align-items: flex-end;
+  gap: 10px;
+  align-items: center;
   justify-content: space-between;
-  padding: 0 6px 14px;
+  min-height: 51px;
+  margin: 0 -8px;
+  padding: 0 16px 0 18px;
+  font-size: 0.84rem;
   border-bottom: 1px solid var(--border-subtle);
-}
-
-.draft-panel__head h2 {
-  margin-top: 6px;
-  font-size: 1.15rem;
 }
 
 .draft-panel__count {
@@ -152,13 +146,6 @@ function drop(target) {
   font: 500 0.66rem var(--font-mono);
   color: var(--text-muted);
   letter-spacing: 0.1em;
-}
-
-.draft-group small {
-  margin-left: 6px;
-  font-size: 0.62rem;
-  letter-spacing: 0;
-  opacity: 0.8;
 }
 
 .draft-item {

@@ -1,9 +1,9 @@
 <template>
-  <header class="navbar" :class="{ 'is-scrolled': isScrolled, 'is-open': menuOpen }">
+  <header class="navbar" :class="{ 'is-scrolled': isScrolled, 'is-open': menuOpen, 'is-hidden': hidden }" @focusin="hidden = false">
     <div class="navbar__inner">
       <RouterLink to="/" class="brand" aria-label="Jwz's Blog 首页">
         <span class="brand__mark"><img :src="brandIcon" alt="" width="23" height="23" /></span>
-        <span class="brand__text">JWZ <small>FIELD NOTES</small></span>
+        <span class="brand__text">JWZ</span>
       </RouterLink>
 
       <nav id="site-navigation" ref="drawer" class="navbar__links" aria-label="主导航">
@@ -87,7 +87,27 @@ const navLinks = computed(() => [
 // 文章详情页也归属「文章」栏目
 const isActive = path => (path === '/' ? route.path === '/' : route.path === path || route.path.startsWith(`${path}/`))
 
-const onScroll = () => (isScrolled.value = window.scrollY > 10)
+/*
+ * 阅读文章时向下滚动自动收起导航栏，向上滚动再出现，给正文留出更多空间。
+ * 只在文章页生效；其他页面导航栏始终可见。
+ */
+const hidden = ref(false)
+const autoHide = computed(() => route.name === 'ArticleDetail')
+let lastScrollY = 0
+
+function onScroll() {
+  const y = window.scrollY
+  isScrolled.value = y > 10
+  if (!autoHide.value || menuOpen.value || y < 120) {
+    hidden.value = false
+    lastScrollY = y
+    return
+  }
+  // 忽略细微的抖动，累计滚动超过几像素再切换
+  if (Math.abs(y - lastScrollY) < 8) return
+  hidden.value = y > lastScrollY
+  lastScrollY = y
+}
 const onResize = () => window.innerWidth > 768 && (menuOpen.value = false)
 const onKeydown = event => {
   if (event.key !== 'Escape' || !menuOpen.value) return
@@ -115,7 +135,13 @@ function measureIndicator() {
 
 watch([() => route.path, () => navLinks.value.length], measureIndicator, { flush: 'post' })
 
-watch(() => route.fullPath, () => (menuOpen.value = false))
+watch(
+  () => route.fullPath,
+  () => {
+    menuOpen.value = false
+    hidden.value = false
+  }
+)
 watch(menuOpen, async open => {
   document.body.classList.toggle('is-locked', open)
   if (!open) return
@@ -158,6 +184,7 @@ onUnmounted(() => {
   border-bottom: 1px solid transparent;
   backdrop-filter: blur(20px);
   transition:
+    transform 0.32s var(--ease-out),
     border-color var(--transition-normal),
     background-color var(--transition-normal);
 }
@@ -165,6 +192,10 @@ onUnmounted(() => {
 .navbar.is-scrolled {
   background: var(--nav-bg-scrolled);
   border-bottom-color: var(--border-subtle);
+}
+
+.navbar.is-hidden {
+  transform: translateY(-100%);
 }
 
 .navbar__inner {
@@ -219,14 +250,6 @@ onUnmounted(() => {
   color: var(--text-primary);
   letter-spacing: 0.16em;
   transition: color var(--transition-fast);
-}
-
-.brand__text small {
-  display: block;
-  margin-top: 3px;
-  font: 400 0.52rem/1 var(--font-mono);
-  color: var(--text-muted);
-  letter-spacing: 0.21em;
 }
 
 .brand:hover .brand__text {
@@ -416,10 +439,6 @@ onUnmounted(() => {
   .navbar__inner {
     gap: 8px;
     padding-inline: 16px;
-  }
-
-  .brand__text small {
-    display: none;
   }
 
   .menu-toggle {

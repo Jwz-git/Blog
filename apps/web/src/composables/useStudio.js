@@ -30,7 +30,7 @@ export const emptyContent = () => ({
 
 const clone = value => JSON.parse(JSON.stringify(value))
 const nowIso = () => new Date().toISOString()
-const untitled = record => record?.content?.title?.trim() || '未命名文章'
+const untitled = record => record?.content?.title?.trim() || '无标题'
 const publishedTime = record => record.createdAt || record.publishedAt || `${record.content.date}T00:00:00.000Z`
 export const parseTags = text => [
   ...new Set(
@@ -133,7 +133,7 @@ export function useStudio() {
   function commitBeforeLeave() {
     if (!current.value || !dirty.value) return
     const keep =
-      current.value.status === 'draft' || confirm(`《${form.title || '未命名文章'}》有未保存的修改，是否保存？\n选择「取消」将放弃这些修改。`)
+      current.value.status === 'draft' || confirm(`《${form.title || '无标题'}》有未保存的修改，是否保存？\n选择「取消」将放弃这些修改。`)
     if (keep) save()
   }
 

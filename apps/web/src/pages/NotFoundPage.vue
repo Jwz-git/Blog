@@ -1,7 +1,6 @@
 <template>
   <div class="page">
     <div class="container not-found">
-      <p class="eyebrow">PAGE NOT FOUND</p>
       <div class="not-found__mark">
         <span class="not-found__orbit" aria-hidden="true"></span>
         <h1 class="not-found__code text-gradient">404</h1>
@@ -16,7 +15,7 @@
       </div>
 
       <section v-if="recent.length" class="not-found__recent" aria-labelledby="not-found-recent">
-        <h2 id="not-found-recent" class="eyebrow">或者读读最近写的</h2>
+        <h2 id="not-found-recent">或者读读最近写的</h2>
         <ul>
           <li v-for="article in recent" :key="article.slug" v-reveal>
             <RouterLink :to="`/articles/${article.slug}`">
@@ -123,6 +122,8 @@ const recent = computed(() => publishedArticles.value.slice(0, 3))
 
 .not-found__recent h2 {
   margin-bottom: 14px;
+  font-size: 0.95rem;
+  color: var(--text-secondary);
   text-align: center;
 }
 

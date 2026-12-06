@@ -1,5 +1,5 @@
 <template>
-  <section v-if="articles.length" v-reveal class="related" aria-labelledby="related-title">
+  <section v-if="articles.length" class="related" aria-labelledby="related-title">
     <h2 id="related-title" class="related__title">相关文章</h2>
     <ul class="related__list">
       <li v-for="item in articles" :key="item.slug">
@@ -24,11 +24,8 @@ defineProps({ articles: { type: Array, required: true } })
 
 <style scoped>
 .related__title {
-  margin-bottom: 14px;
-  font: 500 0.68rem/1 var(--font-mono);
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.18em;
+  margin-bottom: 12px;
+  font-size: 1.05rem;
 }
 
 .related__list {

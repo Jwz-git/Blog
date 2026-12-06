@@ -1,5 +1,5 @@
 <template>
-  <nav v-if="older || newer" v-reveal class="article-pager" aria-label="相邻文章">
+  <nav v-if="older || newer" class="article-pager" aria-label="相邻文章">
     <RouterLink v-if="older" :to="`/articles/${older.slug}`" class="pager-card pager-card--older" rel="prev">
       <span class="pager-label"><AppIcon name="arrow-left" :size="14" />上一篇</span>
       <span class="pager-title">{{ older.title }}</span>

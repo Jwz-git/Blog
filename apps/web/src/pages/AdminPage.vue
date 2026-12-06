@@ -1,7 +1,7 @@
 <template>
   <div class="page">
     <div class="container admin">
-      <PageHeader eyebrow="VPS · CONTROL PANEL" title="管理后台" description="查看互动数据，管理评论与用户。" />
+      <PageHeader title="管理后台" />
 
       <p v-if="loading" class="admin-state">正在加载服务端数据…</p>
       <div v-else-if="loadError" class="admin-state is-error">

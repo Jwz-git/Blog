@@ -1,5 +1,5 @@
 <template>
-  <section id="comments" v-reveal class="comments" aria-labelledby="comments-title">
+  <section id="comments" class="comments" aria-labelledby="comments-title">
     <h2 id="comments-title" class="comments__title">
       评论
       <span v-if="comments.length" class="comments__count">{{ comments.length }}</span>
@@ -213,7 +213,7 @@ watch(
   gap: 10px;
   align-items: baseline;
   margin-bottom: 20px;
-  font-size: 1.4rem;
+  font-size: 1.25rem;
 }
 
 .comments__count {

@@ -1,9 +1,7 @@
 <template>
   <div class="page">
     <div class="container">
-      <PageHeader eyebrow="ARCHIVE" title="文章">
-        学习途中的技术笔记，以及一些不太好归类的随笔。可以按分类、年份和标签筛选，也可以直接搜索全文。
-      </PageHeader>
+      <PageHeader title="文章" />
 
       <section class="list-tools" aria-label="搜索与筛选">
         <div class="search">
@@ -30,7 +28,7 @@
             <span id="filter-type" class="filter-label">分类</span>
             <div class="filter-options">
               <button
-                v-for="option in types"
+                v-for="option in visibleTypes"
                 :key="option.value"
                 type="button"
                 class="chip"
@@ -192,6 +190,9 @@ const {
 const searchInput = ref(null)
 const resultsTop = ref(null)
 const showAllTags = ref(false)
+
+// 没有文章的分类不显示（除非正好是当前的筛选条件）
+const visibleTypes = computed(() => types.value.filter(option => option.count > 0 || option.value === filters.value.type))
 
 const visibleTags = computed(() => {
   if (showAllTags.value || tags.value.length <= TAG_LIMIT) return tags.value

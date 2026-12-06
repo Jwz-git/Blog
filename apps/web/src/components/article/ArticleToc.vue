@@ -70,22 +70,22 @@ function jump(id) {
 </script>
 
 <style scoped>
-/* 桌面端：正文左侧的粘性目录，左边线同时显示阅读进度 */
+/* 宽屏：正文右侧的粘性目录，左边线同时显示阅读进度 */
 .toc-sidebar {
   position: sticky;
-  top: calc(var(--nav-height) + 24px);
-  max-height: calc(100dvh - var(--nav-height) - 48px);
+  top: calc(var(--nav-height) + 32px);
+  max-height: calc(100dvh - var(--nav-height) - 64px);
   padding: 4px 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: none;
 }
 
 .toc-title {
-  margin-bottom: 12px;
-  font: 500 0.68rem/1 var(--font-mono);
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.18em;
+  margin-bottom: 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
 }
 
 .toc-nav {
@@ -120,9 +120,9 @@ function jump(id) {
   position: relative;
   z-index: 1;
   display: block;
-  padding: 6px 0 6px calc(14px + var(--indent, 0) * 12px);
+  padding: 5px 0 5px calc(14px + var(--indent, 0) * 12px);
   overflow: hidden;
-  font-size: 0.83rem;
+  font-size: 0.82rem;
   line-height: 1.5;
   color: var(--text-muted);
   text-overflow: ellipsis;

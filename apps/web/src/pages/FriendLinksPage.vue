@@ -1,7 +1,7 @@
 <template>
   <div class="page">
     <div class="container">
-      <PageHeader eyebrow="FRIENDS" title="友链" description="朋友们的博客，每一个都值得点进去逛逛。" />
+      <PageHeader title="友链" />
 
       <ul class="friend-grid">
         <li v-for="link in friendLinks" :key="link.url" v-reveal>

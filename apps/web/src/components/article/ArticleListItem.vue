@@ -4,9 +4,6 @@
       <div class="article-card-meta">
         <TypeBadge :type="article.type" />
         <time :datetime="article.date">{{ formatDate(article.date) }}</time>
-        <span v-if="article.updated && article.updated !== article.date" class="article-card-updated">
-          更新于 {{ formatDate(article.updated) }}
-        </span>
         <span class="article-card-reading">{{ readingInfo(article) }}</span>
       </div>
 
@@ -94,13 +91,11 @@ defineProps({
   color: var(--text-muted);
 }
 
-.article-card-updated,
 .article-card-reading {
   position: relative;
   padding-left: 12px;
 }
 
-.article-card-updated::before,
 .article-card-reading::before {
   position: absolute;
   top: 50%;
@@ -198,22 +193,31 @@ defineProps({
   transform: translate(2px, -2px);
 }
 
+/* 窄屏：封面缩成右上角的小方图，列表保持紧凑 */
 @media (width <= 640px) {
-  .article-card,
+  .article-card {
+    gap: 14px;
+    align-items: start;
+    padding: 20px 0;
+  }
+
   .article-card.has-cover {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-    padding: 22px 0;
+    grid-template-columns: minmax(0, 1fr) 84px;
   }
 
   .article-card-media {
-    grid-row: 1;
-    aspect-ratio: 16 / 8;
+    aspect-ratio: 1;
+    margin-top: 2px;
+    border-radius: var(--radius-sm);
   }
 
   .article-card-title {
     padding-right: 0;
-    font-size: 1.15rem;
+    font-size: 1.12rem;
+  }
+
+  .article-card-summary {
+    margin-bottom: 10px;
   }
 
   .article-card-arrow {

@@ -18,6 +18,31 @@ async function mockApi(page, user = null, { comments = [] } = {}) {
   })
 }
 
+/** 替换写作台编辑器里的全部正文：模拟一次粘贴，和真实输入走同一条路径。 */
+async function setEditorText(page, text) {
+  const editor = page.locator('.cm-content')
+  await editor.click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await editor.evaluate((element, value) => {
+    const data = new DataTransfer()
+    data.setData('text/plain', value)
+    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  }, text)
+}
+
+/** 写作台里某篇文章保存在本地的正文；草稿停止输入约 1 秒后会自动保存。 */
+const storedBody = (page, title) =>
+  page.evaluate(value => {
+    const records = JSON.parse(localStorage.getItem('jwz-managed-articles-v1') || '[]')
+    return records.find(record => record.content.title === value)?.content.body ?? null
+  }, title)
+
+/** 打开写作台右侧的文章设置面板（默认收起）。 */
+async function openSettings(page) {
+  const toggle = page.getByRole('button', { name: '文章设置', exact: true })
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click()
+}
+
 test('home, article search and 404 work', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('h1')).toBeVisible()
@@ -32,12 +57,14 @@ test('home, article search and 404 work', async ({ page }) => {
 test('article filters are kept in the URL', async ({ page }) => {
   await page.goto('/articles')
   const categories = page.getByRole('group', { name: '分类' })
-  await expect(categories.getByRole('button', { name: /其他/ })).toBeVisible()
+  // 没有文章的分类不显示
+  await expect(categories.getByRole('button', { name: /其他/ })).toHaveCount(0)
   await categories.getByRole('button', { name: /知识/ }).click()
   await expect(page).toHaveURL(/type=%E7%9F%A5%E8%AF%86/)
-  await expect(page.locator('.article-card')).toHaveCount(1)
+  const knowledge = articles.filter(article => !article.draft && article.type === '知识').length
+  await expect(page.locator('.article-card')).toHaveCount(knowledge)
   await page.reload()
-  await expect(page.locator('.article-card')).toHaveCount(1)
+  await expect(page.locator('.article-card')).toHaveCount(knowledge)
   await page.getByRole('button', { name: '清除全部' }).click()
   await expect(page).toHaveURL(/\/articles$/)
   await expect(page.locator('.article-card').first()).toBeVisible()
@@ -71,9 +98,9 @@ test('code blocks can be copied', async ({ page, context }) => {
   expect(copied.length).toBeGreaterThan(0)
 })
 
-test('articles with a table of contents use vertical reading progress', async ({ page }) => {
+test('articles show reading progress in the top bar and the table of contents', async ({ page }) => {
   await page.goto('/articles/cmake-notes')
-  await expect(page.getByRole('progressbar')).toHaveCount(0)
+  await expect(page.getByRole('progressbar', { name: '阅读进度' })).toHaveCount(1)
   const progress = page.locator('.toc-nav')
   await expect(progress).toHaveCSS('--toc-progress', '0%')
   await page.locator('.article-content').evaluate(element => {
@@ -199,34 +226,50 @@ test('writing studio keeps drafts when saving and creating articles', async ({ p
   await page.goto('/write')
   await expect(page.locator('.draft-item.published').filter({ hasText: 'CMake学习笔记' })).toBeVisible()
   const title = page.getByLabel('标题', { exact: true })
-  const editor = page.locator('.markdown-editor textarea')
+  const editor = page.locator('.cm-content')
   await page.getByRole('button', { name: '新建', exact: true }).click()
   await title.fill('Vue 写作测试')
-  await editor.fill('## 第一节\n\n这是预览正文，~~仅删除这段~~，其余正常。')
+  await setEditorText(page, '## 第一节\n\n这是预览正文，~~仅删除这段~~，其余正常。')
+  await expect.poll(() => storedBody(page, 'Vue 写作测试')).toBe('## 第一节\n\n这是预览正文，~~仅删除这段~~，其余正常。')
+
+  // 实时预览：光标不在标题行时隐藏 #，显示成标题样式
+  await expect(page.locator('.cm-line.cm-lp-h2')).toHaveText('第一节')
+  // 阅读视图和文章页使用同一个渲染器
+  await page.getByRole('button', { name: '阅读视图' }).click()
   await expect(page.locator('.preview-article')).toContainText('Vue 写作测试')
   await expect(page.locator('.preview-article')).toContainText('这是预览正文')
   await expect(page.locator('.preview-article del')).toHaveText('仅删除这段')
+  await page.getByRole('button', { name: '返回编辑' }).click()
+
+  await openSettings(page)
   await page.locator('.image-picker input').setInputFiles('apps/web/public/image/4.png')
   await page.locator('.image-insert').click()
-  await expect(editor).toHaveValue(/\/image\/4\.png/)
-  await expect(page.locator('.preview-article img')).toHaveAttribute('src', /^blob:/)
+  await expect.poll(() => storedBody(page, 'Vue 写作测试')).toMatch(/\/image\/4\.png/)
+  await expect(page.locator('.cm-lp-image img')).toHaveAttribute('src', /^blob:/)
   page.once('dialog', dialog => dialog.accept('renamed.png'))
   await page.getByRole('button', { name: '重命名图片：4.png' }).click()
-  await expect(editor).toHaveValue(/\/image\/renamed\.png/)
+  await expect.poll(() => storedBody(page, 'Vue 写作测试')).toMatch(/\/image\/renamed\.png/)
+  await expect(page.locator('.cm-lp-image img')).toHaveAttribute('src', /^blob:/)
   await page.getByRole('button', { name: '删除图片：renamed.png' }).click()
-  await expect(editor).not.toHaveValue(/\/image\/renamed\.png/)
+  await expect.poll(() => storedBody(page, 'Vue 写作测试')).not.toMatch(/renamed\.png/)
+  await expect(page.locator('.cm-lp-image')).toHaveCount(0)
   await page.locator('.cover-drop input').setInputFiles('apps/web/public/image/5.png')
   page.once('dialog', dialog => dialog.accept('cover-renamed.png'))
   await page.getByRole('button', { name: '重命名', exact: true }).click()
   await expect(page.locator('.cover-file')).toContainText('cover-renamed.png')
 
-  // 格式工具的修改可以撤销
-  await editor.fill('撤销测试')
-  await editor.selectText()
+  // 格式工具：再点一次取消格式，修改都可以撤销
+  await setEditorText(page, '撤销测试')
+  await expect(editor).toHaveText('撤销测试')
+  await page.keyboard.press('ControlOrMeta+a')
   await page.getByTitle('粗体（Ctrl+B）').click()
-  await expect(editor).toHaveValue('**撤销测试**')
+  await expect(editor).toHaveText('**撤销测试**')
+  await page.getByTitle('粗体（Ctrl+B）').click()
+  await expect(editor).toHaveText('撤销测试')
+  await page.getByTitle('粗体（Ctrl+B）').click()
+  await expect(editor).toHaveText('**撤销测试**')
   await page.keyboard.press('ControlOrMeta+z')
-  await expect(editor).toHaveValue('撤销测试')
+  await expect(editor).toHaveText('撤销测试')
 
   await page.getByRole('button', { name: '新建', exact: true }).click()
   await expect(page.locator('.draft-item').filter({ hasText: 'Vue 写作测试' })).toBeVisible()
@@ -244,9 +287,11 @@ test('writing studio keeps drafts when saving and creating articles', async ({ p
   const cardWithoutCover = page.locator('.article-card').filter({ hasText: '第二篇草稿' })
   await expect(cardWithoutCover).toBeVisible()
   await expect(cardWithoutCover.locator('.article-card-media')).toHaveCount(0)
+  // 首页最近文章：没有封面的文章只显示文字，不再用标题首字做占位图
   await page.goto('/')
-  const recentWithoutCover = page.locator('.recent-card').filter({ hasText: '第二篇草稿' })
-  await expect(recentWithoutCover.locator('.recent-card__placeholder')).toHaveText('第')
+  const recentWithoutCover = page.locator('.recent .article-card').filter({ hasText: '第二篇草稿' })
+  await expect(recentWithoutCover).toBeVisible()
+  await expect(recentWithoutCover.locator('.article-card-media')).toHaveCount(0)
 
   // 打开仓库文章但不修改，不应产生本地修改记录
   await page.goto('/write')
@@ -273,6 +318,7 @@ test('local publication shows studio images and exports the right draft status',
   await page.goto('/write')
   await page.getByRole('button', { name: '新建', exact: true }).click()
   await page.getByLabel('标题', { exact: true }).fill('Local publication test')
+  await openSettings(page)
   await page.getByRole('combobox', { name: '分类' }).selectOption('其他')
   await page.getByLabel('标签', { exact: true }).fill('测试')
   await page.locator('.cover-drop input').setInputFiles('apps/web/public/image/5.png')
@@ -285,7 +331,8 @@ test('local publication shows studio images and exports the right draft status',
 
   const exportZip = async name => {
     const downloadEvent = page.waitForEvent('download')
-    await page.getByRole('button', { name }).click()
+    await page.getByRole('button', { name: '更多操作' }).click()
+    await page.getByRole('menuitem', { name }).click()
     const download = await downloadEvent
     return JSZip.loadAsync(await readFile(await download.path()))
   }
@@ -308,7 +355,7 @@ test('local publication shows studio images and exports the right draft status',
     await expect.poll(() => image.evaluate(element => element.naturalWidth)).toBeGreaterThan(0)
   }
   await page.goto('/')
-  await expectLocalImage(page.locator('.recent-card').filter({ hasText: 'Local publication test' }).locator('img'))
+  await expectLocalImage(page.locator('.recent .article-card').filter({ hasText: 'Local publication test' }).locator('img'))
   await page.goto('/articles')
   const otherCategory = page.getByRole('group', { name: '分类' }).getByRole('button', { name: /其他/ })
   await otherCategory.click()
@@ -367,6 +414,7 @@ test('writing studio keeps added images after a reload', async ({ page }) => {
   await page.goto('/write')
   await page.getByRole('button', { name: '新建', exact: true }).click()
   await page.getByLabel('标题', { exact: true }).fill('图片保存测试')
+  await openSettings(page)
   await page.locator('.image-picker input').setInputFiles('apps/web/public/image/4.png')
   await page.locator('.image-insert').click()
   await page.locator('.cover-drop input').setInputFiles('apps/web/public/image/5.png')
@@ -379,7 +427,7 @@ test('writing studio keeps added images after a reload', async ({ page }) => {
   await expect(page.locator('.image-item')).toHaveCount(1)
   await expect(page.locator('.image-item')).toContainText('4.png')
   await expect(page.locator('.cover-file')).toContainText('5.png')
-  await expect(page.locator('.preview-article img')).toHaveAttribute('src', /^blob:/)
+  await expect(page.locator('.cm-lp-image img')).toHaveAttribute('src', /^blob:/)
 
   // 删除的图片刷新后不会再出现
   await page.getByRole('button', { name: '删除图片：4.png' }).click()

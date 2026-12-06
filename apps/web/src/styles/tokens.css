@@ -22,8 +22,9 @@
   --page-glow-cool: rgb(147 179 160 / 8%);
   --page-glow-warm: rgb(223 176 98 / 9%);
 
-  /* 文字 */
+  /* 文字：正文用介于标题与次要文字之间的亮度，长时间阅读不刺眼也不发灰 */
   --text-primary: #f3eee4;
+  --text-body: #d3cbbe;
   --text-secondary: #b5ad9f;
   --text-muted: #8f887a;
 
@@ -76,7 +77,8 @@
 
   /* 布局 */
   --max-width: 980px;
-  --nav-height: 76px;
+  --reading-width: 700px;
+  --nav-height: 64px;
   --radius-xs: 5px;
   --radius-sm: 8px;
   --radius-md: 14px;
@@ -120,6 +122,7 @@
   --page-glow-cool: rgb(63 107 88 / 7%);
   --page-glow-warm: rgb(176 120 40 / 9%);
   --text-primary: #24211b;
+  --text-body: #39342c;
   --text-secondary: #575046;
   --text-muted: #6e675b;
   --accent: #875b1b;

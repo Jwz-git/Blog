@@ -1,8 +1,7 @@
 <template>
-  <div v-if="article" class="article-page page">
+  <div v-if="article" class="article-page">
     <Teleport to="body">
       <div
-        v-if="!hasToc"
         class="reading-progress"
         role="progressbar"
         aria-label="阅读进度"
@@ -13,62 +12,50 @@
       ></div>
     </Teleport>
 
-    <div class="container">
-      <div class="article-layout" :class="{ 'has-toc': hasToc }">
-        <RouterLink :to="backTo" class="back-link">
-          <AppIcon name="arrow-left" :size="14" />
-          返回文章列表
-        </RouterLink>
+    <div class="article-layout">
+      <article class="article-main">
+        <header class="article-header">
+          <h1 class="article-title">{{ article.title }}</h1>
+          <p class="article-meta">
+            <TypeBadge :type="article.type" />
+            <time :datetime="article.date">{{ formatDate(article.date) }}</time>
+            <span v-if="article.updated && article.updated !== article.date">
+              更新于 <time :datetime="article.updated">{{ formatDate(article.updated) }}</time>
+            </span>
+            <span>{{ readingInfo(article) }}</span>
+            <RouterLink v-if="article.series" class="article-meta__series" :to="{ path: '/articles', query: { series: article.series } }">
+              系列 · {{ article.series }}
+            </RouterLink>
+          </p>
+        </header>
 
-        <article class="article-main">
-          <header class="article-header">
-            <div class="article-header__meta">
-              <TypeBadge :type="article.type" />
-              <span>
-                发布于 <time :datetime="article.date">{{ formatDate(article.date) }}</time>
-              </span>
-              <span v-if="article.updated && article.updated !== article.date">
-                更新于 <time :datetime="article.updated">{{ formatDate(article.updated) }}</time>
-              </span>
-              <span>{{ readingInfo(article) }}</span>
-            </div>
-            <h1 class="article-title">{{ article.title }}</h1>
-            <p v-if="article.summary" class="article-summary">{{ article.summary }}</p>
-            <ul class="article-tags" aria-label="标签">
-              <li v-for="tag in article.tags" :key="tag">
-                <RouterLink class="tag" :to="{ path: '/articles', query: { tag } }" :title="`查看「${tag}」标签下的文章`">
-                  # {{ tag }}
-                </RouterLink>
-              </li>
-            </ul>
-          </header>
+        <ArticleToc v-if="hasToc" class="article-toc-inline" variant="inline" :headings="headings" :active-id="activeId" />
+        <ArticleBody ref="body" :html="rendered.html" />
 
-          <ArticleToc v-if="hasToc" class="toc-inline-wrap" variant="inline" :headings="headings" :active-id="activeId" />
-          <ArticleBody ref="body" :html="rendered.html" />
-        </article>
+        <footer class="article-footer">
+          <ul v-if="article.tags.length" class="article-tags" aria-label="标签">
+            <li v-for="tag in article.tags" :key="tag">
+              <RouterLink class="tag" :to="{ path: '/articles', query: { tag } }" :title="`查看「${tag}」标签下的文章`">
+                # {{ tag }}
+              </RouterLink>
+            </li>
+          </ul>
+          <ArticleActions :slug="article.slug" :title="article.title" :summary="article.summary" />
+        </footer>
+      </article>
 
-        <ArticleToc
-          v-if="hasToc"
-          class="article-layout__toc"
-          :headings="headings"
-          :active-id="activeId"
-          :progress="progress"
-        />
+      <ArticleToc v-if="hasToc" class="article-toc" :headings="headings" :active-id="activeId" :progress="progress" />
 
-        <div class="article-after">
-          <p v-reveal class="article-end" aria-hidden="true"><span>END</span></p>
-          <ArticleActions v-reveal :slug="article.slug" :title="article.title" :summary="article.summary" />
-          <ArticlePager :older="older" :newer="newer" />
-          <RelatedArticles :articles="related" />
-          <CommentSection v-if="serverFeaturesEnabled" :slug="article.slug" />
-        </div>
+      <div class="article-after">
+        <ArticlePager :older="older" :newer="newer" />
+        <RelatedArticles :articles="related" />
+        <CommentSection v-if="serverFeaturesEnabled" :slug="article.slug" />
       </div>
     </div>
   </div>
 
   <div v-else class="page">
     <div class="container article-missing">
-      <p class="eyebrow">ARTICLE NOT FOUND</p>
       <h1>这篇文章不存在</h1>
       <p>它可能已经被移除，或者链接地址有误。</p>
       <RouterLink to="/articles" class="btn btn--primary">浏览全部文章</RouterLink>
@@ -79,7 +66,6 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import AppIcon from '../components/AppIcon.vue'
 import TypeBadge from '../components/TypeBadge.vue'
 import ArticleBody from '../components/article/ArticleBody.vue'
 import ArticleToc from '../components/article/ArticleToc.vue'
@@ -104,11 +90,13 @@ const article = computed(() => articles.value[index.value] || null)
 const newer = computed(() => (index.value > 0 ? articles.value[index.value - 1] : null))
 const older = computed(() => (index.value >= 0 ? articles.value[index.value + 1] || null : null))
 
+// 相关文章：同系列、同标签的文章，已经出现在上一篇/下一篇里的不再重复
 const related = computed(() => {
   const current = article.value
   if (!current) return []
+  const shown = new Set([current.slug, older.value?.slug, newer.value?.slug])
   return articles.value
-    .filter(item => item.slug !== current.slug)
+    .filter(item => !shown.has(item.slug))
     .map(item => ({
       item,
       score:
@@ -123,17 +111,11 @@ const related = computed(() => {
 
 const rendered = useMarkdown(() => article.value?.markdown, useArticleImages(article))
 const headings = computed(() => rendered.value.headings)
-// 只有一两个小标题时目录意义不大，改用顶部进度条
-const hasToc = computed(() => headings.value.length >= 2)
+// 只有一两个小标题时目录意义不大
+const hasToc = computed(() => headings.value.length >= 3)
 
 const body = ref(null)
 const { progress, activeId } = useReadingProgress(() => body.value?.root, headings)
-
-// 从筛选后的列表进入时，返回按钮回到原来的筛选和页码
-const backTo = computed(() => {
-  const back = router.options.history.state?.back
-  return typeof back === 'string' && /^\/articles(?:\?|$)/.test(back) ? back : '/articles'
-})
 
 // ← / → 切换上一篇、下一篇；只在没有聚焦任何控件时生效，避免打断输入和滚动代码块
 function onKeydown(event) {
@@ -149,76 +131,65 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
 <style scoped>
 .article-page {
-  padding-top: clamp(28px, 5vw, 48px);
+  padding: clamp(36px, 6vw, 72px) 0 clamp(64px, 9vw, 104px);
 }
 
-/* 有目录时：左侧目录 + 右侧正文；标题、正文与文末区域共用正文列 */
+/*
+ * 正文始终居中；宽屏时目录放在右侧留白里，不挤占正文。
+ * 两侧的 1fr 列保证正文列在页面正中。
+ */
 .article-layout {
   display: grid;
-  grid-template-columns: minmax(0, 720px);
-  justify-content: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, var(--reading-width)) minmax(0, 1fr);
+  padding: 0 24px;
 }
 
-.article-layout.has-toc {
-  grid-template-columns: 196px minmax(0, 700px);
-  column-gap: 56px;
-}
-
-.article-layout.has-toc > :not(.article-layout__toc) {
+.article-layout > * {
   grid-column: 2;
 }
 
-.article-layout__toc {
-  grid-row: 2 / span 2;
-  grid-column: 1;
+.article-layout > .article-toc {
+  grid-row: 1 / span 2;
+  grid-column: 3;
   align-self: start;
-}
-
-.back-link {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  justify-self: start;
-  margin-bottom: 28px;
-  font-size: 0.84rem;
-  color: var(--text-muted);
-}
-
-.back-link:hover {
-  color: var(--accent);
+  width: min(220px, 100% - 56px);
+  margin-left: 56px;
 }
 
 .article-header {
-  margin-bottom: 40px;
-  padding-bottom: 32px;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.article-header__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-  align-items: center;
-  margin-bottom: 18px;
-  font: 0.76rem/1.6 var(--font-mono);
-  color: var(--text-muted);
+  margin-bottom: clamp(32px, 5vw, 48px);
 }
 
 .article-title {
   margin-bottom: 18px;
-  font-size: clamp(1.9rem, 4vw, 2.6rem);
+  font-size: clamp(1.85rem, 4vw, 2.5rem);
   font-weight: 700;
-  line-height: 1.28;
-  letter-spacing: -0.025em;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
   overflow-wrap: anywhere;
 }
 
-.article-summary {
-  margin-bottom: 20px;
-  padding-left: 16px;
-  font-size: 0.95rem;
-  line-height: 1.85;
-  border-left: 2px solid var(--quote-border);
+.article-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.article-meta__series:hover {
+  color: var(--accent);
+}
+
+.article-footer {
+  display: grid;
+  gap: 24px;
+  margin-top: 56px;
+  padding-top: 28px;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .article-tags {
@@ -227,32 +198,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   gap: 8px;
 }
 
-.toc-inline-wrap {
-  display: none;
-}
-
 .article-after {
   display: grid;
-  gap: 40px;
-  margin-top: 56px;
-}
-
-.article-end {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-  margin: 0;
-  font: 0.66rem/1 var(--font-mono);
-  color: var(--text-muted);
-  letter-spacing: 0.3em;
-}
-
-.article-end::before,
-.article-end::after {
-  flex: 1;
-  height: 1px;
-  content: '';
-  background: var(--border-subtle);
+  gap: 48px;
+  margin-top: 48px;
 }
 
 .article-missing {
@@ -262,48 +211,46 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 }
 
 .article-missing h1 {
-  margin: 16px 0 12px;
+  margin-bottom: 12px;
 }
 
-.article-missing p:not(.eyebrow) {
+.article-missing p {
   margin-bottom: 28px;
 }
 
-@media (width <= 1024px) {
-  .article-layout.has-toc {
-    grid-template-columns: minmax(0, 720px);
-  }
-
-  .article-layout.has-toc > :not(.article-layout__toc) {
-    grid-column: 1;
-  }
-
-  .article-layout__toc {
+@media (width < 1180px) {
+  .article-layout > .article-toc {
     display: none;
   }
+}
 
-  .toc-inline-wrap {
-    display: block;
+@media (width >= 1180px) {
+  .article-toc-inline {
+    display: none;
   }
 }
 
 @media (width <= 640px) {
-  .article-header {
-    margin-bottom: 28px;
-    padding-bottom: 24px;
+  .article-layout {
+    padding: 0 20px;
+  }
+
+  .article-footer {
+    margin-top: 44px;
   }
 
   .article-after {
-    gap: 32px;
-    margin-top: 44px;
+    gap: 40px;
+    margin-top: 40px;
   }
 }
 </style>
 
 <style>
+/* 顶部的阅读进度条，贴着视口上沿，导航栏隐藏时也能看到 */
 .reading-progress {
   position: fixed;
-  top: var(--nav-height);
+  top: 0;
   left: 0;
   z-index: var(--z-progress);
   width: 100%;

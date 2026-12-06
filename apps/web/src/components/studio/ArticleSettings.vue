@@ -1,9 +1,11 @@
 <template>
-  <aside class="meta-panel" aria-label="文章设置">
-    <label class="field">
-      <span>标题</span>
-      <input v-model="form.title" placeholder="给文章起个名字" @input="emit('title-input')" />
-    </label>
+  <aside class="meta-panel" aria-labelledby="meta-panel-title">
+    <header class="meta-panel__header">
+      <strong id="meta-panel-title">文章设置</strong>
+      <button type="button" class="meta-panel__close" aria-label="关闭文章设置" title="关闭" @click="emit('close')">
+        <AppIcon name="close" :size="16" />
+      </button>
+    </header>
 
     <label class="field">
       <span>Slug <small>文章地址 /articles/&lt;slug&gt;</small></span>
@@ -118,7 +120,7 @@ const props = defineProps({
 const form = defineModel('form', { type: Object, required: true })
 const tagsText = defineModel('tags', { type: String, required: true })
 const emit = defineEmits([
-  'title-input',
+  'close',
   'slug-input',
   'add-images',
   'insert-image',
@@ -148,9 +150,37 @@ const onImagesChange = event => {
 .meta-panel {
   min-width: 0;
   min-height: 0;
-  padding: 18px;
+  padding: 0 18px 24px;
   overflow-x: hidden;
   overflow-y: auto;
+}
+
+.meta-panel__header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -18px 14px;
+  padding: 10px 10px 10px 18px;
+  font-size: 0.84rem;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.meta-panel__close {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: var(--text-muted);
+  border-radius: var(--radius-sm);
+}
+
+.meta-panel__close:hover {
+  color: var(--text-primary);
+  background: var(--bg-surface-hover);
 }
 
 .field {
